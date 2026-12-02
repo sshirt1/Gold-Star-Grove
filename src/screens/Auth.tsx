@@ -41,7 +41,7 @@ export function Auth() {
         <p className="tagline">Do homework. Earn stars. Level up your look!</p>
 
         <div className="seg auth-seg">
-          <button className={mode === 'signin' ? 'on' : ''} onClick={() => setMode('signin')}>Grown-up sign in</button>
+          <button className={mode === 'signin' ? 'on' : ''} onClick={() => setMode('signin')}>Sign in</button>
           <button className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')}>New family</button>
           <button className={mode === 'kid' ? 'on' : ''} onClick={() => setMode('kid')}>Kid login</button>
         </div>
