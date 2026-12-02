@@ -37,6 +37,7 @@ export function Shop() {
   const [tab, setTab] = useState<Tab>('avatar');
   const [confirm, setConfirm] = useState<{ id: string; name: string; cost: number; kind: 'item' | 'bg' | 'reward'; preview?: React.ReactNode } | null>(null);
   const [justBought, setJustBought] = useState<Item | null>(null);
+  const [filter, setFilter] = useState<string>('all');
   const { balance, pending } = points(ledger);
   const progress: Progress = useMemo(() => ({
     tasks: assignments.filter((a) => a.done).length,
@@ -80,7 +81,17 @@ export function Shop() {
       setJustBought(null);
     }, 'Looking good! 😎');
 
-  const shopItems = ITEMS.filter((i) => i.price > 0 || i.unlock);
+  const FILTERS: { id: string; label: string; slots: string[] }[] = [
+    { id: 'all', label: '✨ All', slots: [] },
+    { id: 'hair', label: '💇 Hair & face', slots: ['hair', 'eyes', 'mouth', 'brows'] },
+    { id: 'clothes', label: '👕 Clothes', slots: ['top', 'bottom', 'shoes'] },
+    { id: 'hats', label: '🎩 Hats', slots: ['hat'] },
+    { id: 'bling', label: '💎 Jewelry & glasses', slots: ['earrings', 'necklace', 'bracelet', 'glasses'] },
+    { id: 'back', label: '🦋 Wings & capes', slots: ['back'] },
+    { id: 'pets', label: '🐾 Pets', slots: ['pet'] },
+  ];
+  const f = FILTERS.find((x) => x.id === filter)!;
+  const shopItems = ITEMS.filter((i) => (i.price > 0 || i.unlock) && (filter === 'all' || f.slots.includes(i.slot)));
   const small = shopItems.filter((i) => !i.unlock && i.price < 100);
   const big = shopItems.filter((i) => !i.unlock && i.price >= 100);
   const milestones = shopItems.filter((i) => i.unlock);
@@ -134,12 +145,19 @@ export function Shop() {
 
       {tab === 'avatar' && (
         <>
-          <h2 className="group-title">Little treats</h2>
+          <div className="chip-row">
+            {FILTERS.map((x) => (
+              <button key={x.id} className={`chip ${filter === x.id ? 'chip-on' : ''}`} onClick={() => setFilter(x.id)}>{x.label}</button>
+            ))}
+          </div>
+          {small.length > 0 && <h2 className="group-title">Little treats</h2>}
           <div className="shop-grid">{small.map(itemCard)}</div>
-          <h2 className="group-title">Big prizes — save up! 💰</h2>
+          {big.length > 0 && <h2 className="group-title">Big prizes — save up! 💰</h2>}
           <div className="shop-grid">{big.map(itemCard)}</div>
+          {milestones.length > 0 && <>
           <h2 className="group-title">🏆 Unlock by working hard</h2>
           <p className="muted small">These can't be bought. They unlock on their own when you reach the goal!</p>
+          </>}
           <div className="shop-grid">{milestones.map(itemCard)}</div>
         </>
       )}

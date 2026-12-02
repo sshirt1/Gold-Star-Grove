@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { KidProvider, useKid } from './KidContext';
 import { TimerProvider, useTimer } from './Timer';
-import { CelebrateProvider } from './Celebrate';
+import { CelebrateProvider, useCelebrate } from './Celebrate';
 import { Today } from './Today';
 import { Subjects } from './Subjects';
 import { AvatarStudio } from './AvatarStudio';
@@ -60,6 +60,13 @@ function KidShell() {
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const bg = useBackground();
   const granting = useRef(false);
+  const { showing: celebrating } = useCelebrate();
+  const showUnlock = unlocked.length > 0 && !celebrating;
+
+  // Unlock party waits until the check-off celebration is closed.
+  useEffect(() => {
+    if (showUnlock) { bigCelebration(); sounds.fanfare(); }
+  }, [showUnlock]);
 
   useEffect(() => { setSoundEnabled(kid.theme.sound !== false); }, [kid.theme.sound]);
 
@@ -72,7 +79,7 @@ function KidShell() {
     granting.current = true;
     api.grantItems(kid.id, newly)
       .then(() => reload(['owned']))
-      .then(() => { setUnlocked(newly); bigCelebration(); sounds.fanfare(); })
+      .then(() => setUnlocked(newly))
       .catch(() => {})
       .finally(() => { granting.current = false; });
   }, [loading, assignments, sessions, data.owned, kid.id, reload]);
@@ -171,7 +178,7 @@ function KidShell() {
         )}
       </Sheet>
 
-      <Sheet open={unlocked.length > 0} onClose={() => setUnlocked([])} title="🏆 New stuff unlocked!">
+      <Sheet open={showUnlock} onClose={() => setUnlocked([])} title="🏆 New stuff unlocked!">
         <div className="center">
           <p>You worked hard and unlocked:</p>
           <div className="unlock-row">

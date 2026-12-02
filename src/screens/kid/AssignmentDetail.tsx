@@ -30,6 +30,7 @@ export function AssignmentDetail({ a, onClose }: { a: Assignment; onClose: () =>
   const [manualDate, setManualDate] = useState(toLocalInput(new Date().toISOString()));
   const [editSession, setEditSession] = useState<TimeSession | null>(null);
   const [es, setEs] = useState({ start: '', end: '' });
+  const [stepOverride, setStepOverride] = useState<Record<string, boolean>>({});
 
   const subject = subjects.find((s) => s.id === a.subject_id);
   const mine = sessions.filter((s) => s.assignment_id === a.id);
@@ -42,8 +43,12 @@ export function AssignmentDetail({ a, onClose }: { a: Assignment; onClose: () =>
     ? Math.max(0, (myFocus.phase === 'work' ? FOCUS_WORK_MIN : FOCUS_BREAK_MIN) * 60 - (now - myFocus.phaseStart) / 1000)
     : 0;
 
-  const toggleStep = (id: string, done: boolean) =>
-    run(async () => { await api.setStepDone(id, done); if (done) sounds.tap(); await reload(['assignments']); });
+  const toggleStep = (id: string, done: boolean) => {
+    setStepOverride((o) => ({ ...o, [id]: done })); // tick right away
+    if (done) sounds.tap();
+    run(async () => { await api.setStepDone(id, done); await reload(['assignments']); })
+      .finally(() => setStepOverride((o) => { const n = { ...o }; delete n[id]; return n; }));
+  };
 
   const addStep = () => {
     const t = newStep.trim();
@@ -122,8 +127,8 @@ export function AssignmentDetail({ a, onClose }: { a: Assignment; onClose: () =>
       <div className="section">
         <h3>Steps {steps.length > 0 && <span className="muted">({steps.filter((s) => s.done).length}/{steps.length})</span>}</h3>
         {steps.map((s) => (
-          <label key={s.id} className={`step ${s.done ? 'done' : ''}`}>
-            <input type="checkbox" checked={s.done} onChange={(e) => toggleStep(s.id, e.target.checked)} />
+          <label key={s.id} className={`step ${(stepOverride[s.id] ?? s.done) ? 'done' : ''}`}>
+            <input type="checkbox" checked={stepOverride[s.id] ?? s.done} onChange={(e) => toggleStep(s.id, e.target.checked)} />
             <span>{s.title}</span>
             <button className="icon-btn small" onClick={(e) => { e.preventDefault(); run(async () => { await api.deleteStep(s.id); await reload(['assignments']); }); }} aria-label="Delete step">✕</button>
           </label>

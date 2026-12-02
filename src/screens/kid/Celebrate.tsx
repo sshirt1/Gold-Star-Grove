@@ -9,6 +9,7 @@ import type { Assignment, CompleteResult } from '../../lib/types';
 interface CelebrateApi {
   complete: (a: Assignment, origin?: { x: number; y: number }) => Promise<boolean>;
   uncomplete: (a: Assignment) => Promise<void>;
+  showing: boolean;
 }
 
 const Ctx = createContext<CelebrateApi | null>(null);
@@ -52,7 +53,7 @@ export function CelebrateProvider({ children }: { children: React.ReactNode }) {
   const total = shown?.result.awards.reduce((t, w) => t + w.amount, 0) || 0;
 
   return (
-    <Ctx.Provider value={{ complete, uncomplete }}>
+    <Ctx.Provider value={{ complete, uncomplete, showing: !!shown }}>
       {children}
       {shown && (
         <div className="celebrate-backdrop" onClick={() => setShown(null)}>

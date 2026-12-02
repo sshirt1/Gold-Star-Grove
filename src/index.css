@@ -86,7 +86,7 @@ input[type='checkbox'] { width: auto; }
 
 /* ---------------- Layout ---------------- */
 .app-bg { min-height: 100vh; min-height: 100dvh; background-attachment: fixed !important; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); }
-.parent-bg { background: linear-gradient(180deg, #f3f0ff 0%, #fafaff 100%); }
+.parent-bg { background: #f6f4ff; }
 .content { max-width: 860px; margin: 0 auto; padding: 0 16px; }
 .screen { padding: 8px 0 24px; display: flex; flex-direction: column; gap: 14px; position: relative; }
 .screen-title { margin: 6px 0 0; }
