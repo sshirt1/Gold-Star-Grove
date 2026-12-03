@@ -59,4 +59,4 @@ npm run dev
 - **Prize ideas** from kids with a suggested price; **photos** of real prizes
 - Twice as many avatar items, 29 backgrounds, and 184 emoji for subjects and chores
 
-Rollback: the V1 code is the commit tagged `v1`. Redeploying it works with the V2 database too.
+Rollback: the V1 code is commit `3f33a55`. Redeploying it works with the V2 database too.
