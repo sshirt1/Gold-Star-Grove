@@ -28,7 +28,7 @@ export default function App() {
 
 function Root() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [role, setRole] = useState<{ kind: 'kid'; kid: Kid } | { kind: 'parent' } | null>(null);
+  const [role, setRole] = useState<{ kind: 'kid'; kid: Kid } | { kind: 'parent'; familyId: string; notice?: string } | null>(null);
   const [kids, setKids] = useState<Kid[]>([]);
   const [view, setViewState] = useState<View>(loadView);
   const [locked, setLockedState] = useState(() => localStorage.getItem(LOCK_KEY) === '1');
@@ -51,9 +51,21 @@ function Root() {
       const kid = await api.getKidForLogin(session.user.id);
       if (kid) { setRole({ kind: 'kid', kid }); return; }
       await api.ensureParentRow(session.user.id, (session.user.user_metadata?.name as string) || '');
+      // Joining another parent's family: by the code typed at sign-up (tried once), or by an email invite.
+      let notice: string | undefined;
+      const code = session.user.user_metadata?.invite_code as string | undefined;
+      const triedKey = `gsg-join-tried-${session.user.id}`;
+      if (code && !localStorage.getItem(triedKey)) {
+        try { localStorage.setItem(triedKey, '1'); } catch { /* ignore */ }
+        try { await api.joinFamily(code); notice = 'You joined the family! 🎉'; } catch (e) {
+          notice = `Couldn't join with that invite code: ${e instanceof Error ? e.message : e}`;
+        }
+      }
+      if (await api.claimEmailInvite()) notice = 'You joined the family! 🎉';
+      const familyId = await api.myFamily();
       const ks = await api.listKids();
       setKids(ks);
-      setRole({ kind: 'parent' });
+      setRole({ kind: 'parent', familyId, notice });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -104,7 +116,8 @@ function Root() {
   }
   return (
     <ParentApp
-      userId={session.user.id} email={email} onSignOut={signOut}
+      userId={session.user.id} familyId={role.familyId} notice={role.notice} email={email} onSignOut={signOut}
+      onFamilyChange={resolveRole}
       onExit={async () => { await refreshKids(); setView({ v: 'picker' }); }}
     />
   );

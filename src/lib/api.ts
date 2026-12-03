@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { supabase, SUPABASE_URL, SUPABASE_KEY, kidEmail } from './supabase';
 import type {
-  Assignment, CompleteResult, Kid, LedgerEntry, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
+  Assignment, Chore, ChoreCompletion, ChoreResult, CompleteResult, FamilyParent, Kid, LedgerEntry, PendingEntry,
+  PrizeRequest, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
 } from './types';
 import type { AvatarConfig } from '../avatar/types';
 import { addDays, todayStr } from './dates';
@@ -22,8 +23,10 @@ function friendly(msg: string) {
 
 // ---------------- Auth ----------------
 
-export async function signUpParent(email: string, password: string, name: string) {
-  const res = await supabase.auth.signUp({ email, password, options: { data: { role: 'parent', name } } });
+export async function signUpParent(email: string, password: string, name: string, inviteCode?: string) {
+  const data: Record<string, string> = { role: 'parent', name };
+  if (inviteCode?.trim()) data.invite_code = inviteCode.trim().toUpperCase();
+  const res = await supabase.auth.signUp({ email, password, options: { data } });
   if (res.error) throw new Error(friendly(res.error.message));
   return res.data;
 }
@@ -249,12 +252,35 @@ export async function listLedger(kidId: string): Promise<LedgerEntry[]> {
   return check(await supabase.from('point_ledger').select('*').eq('kid_id', kidId).order('created_at', { ascending: false }));
 }
 
-export async function listPendingLedger(): Promise<LedgerEntry[]> {
-  return check(await supabase.from('point_ledger').select('*').eq('status', 'pending').order('created_at'));
+export async function listPendingLedger(): Promise<PendingEntry[]> {
+  return check(
+    await supabase.from('point_ledger')
+      .select('*, assignments(title, photo_path), chore_completions(photo_path)')
+      .eq('status', 'pending').order('created_at'),
+  );
 }
 
-export async function decidePoints(ids: string[], approve: boolean) {
-  check(await supabase.rpc('decide_points', { p_ids: ids, p_approve: approve }));
+/** Recent star activity for every kid in the family (newest first). */
+export async function listRecentLedger(days = 30): Promise<LedgerEntry[]> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  return check(
+    await supabase.from('point_ledger').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(300),
+  );
+}
+
+export async function decidePoints(ids: string[], approve: boolean, note?: string) {
+  check(await supabase.rpc('review_points', { p_ids: ids, p_approve: approve, p_note: note ?? null }));
+}
+
+export async function setPendingAmount(id: string, amount: number) {
+  check(await supabase.rpc('set_pending_amount', { p_id: id, p_amount: amount }));
+}
+
+/** Add or remove stars on a task after approval (shows as its own history line). */
+export async function adjustTaskPoints(kidId: string, amount: number, reason: string, link: { assignment?: string; chore?: string }) {
+  check(await supabase.rpc('adjust_task_points', {
+    p_kid: kidId, p_amount: amount, p_reason: reason, p_assignment: link.assignment ?? null, p_chore: link.chore ?? null,
+  }));
 }
 
 export async function adjustPoints(kidId: string, amount: number, reason: string) {
@@ -279,6 +305,7 @@ export async function listRewards(): Promise<Reward[]> {
 }
 
 export async function saveReward(r: Partial<Reward> & { parent_id: string }) {
+  if (r.photo_path === undefined) delete r.photo_path;
   if (r.id) check(await supabase.from('rewards').update(r).eq('id', r.id));
   else check(await supabase.from('rewards').insert(r));
 }
@@ -314,4 +341,136 @@ export async function uploadBackground(kidId: string, file: File): Promise<strin
 export async function backgroundUrl(path: string): Promise<string | null> {
   const res = await supabase.storage.from('backgrounds').createSignedUrl(path, 60 * 60 * 24 * 7);
   return res.data?.signedUrl ?? null;
+}
+
+// ---------------- Family (more than one parent) ----------------
+
+/** The family owner's id: kids and prizes belong to it. */
+export async function myFamily(): Promise<string> {
+  return check(await supabase.rpc('my_family'));
+}
+
+export async function createInvite(email?: string): Promise<string> {
+  return check(await supabase.rpc('create_invite', { p_email: email?.trim() || null }));
+}
+
+export async function joinFamily(code: string) {
+  check(await supabase.rpc('join_family', { p_code: code.trim().toUpperCase() }));
+}
+
+/** Joins a family that invited this parent's email address. Returns true if it did. */
+export async function claimEmailInvite(): Promise<boolean> {
+  return check(await supabase.rpc('claim_email_invite'));
+}
+
+export async function familyParents(): Promise<FamilyParent[]> {
+  return check(await supabase.rpc('family_parents'));
+}
+
+/** id → name for every parent in the family (for "Approved by …"). */
+export async function familyNames(): Promise<Record<string, string>> {
+  const rows = check(await supabase.rpc('family_names')) as { id: string; display_name: string }[];
+  return Object.fromEntries(rows.map((r) => [r.id, r.display_name]));
+}
+
+export async function removeParent(memberId: string) {
+  check(await supabase.rpc('remove_parent', { p_member: memberId }));
+}
+
+export async function setDisplayName(name: string) {
+  check(await supabase.rpc('set_display_name', { p_name: name.trim() }));
+}
+
+// ---------------- Chores ----------------
+
+export async function listChores(kidId?: string): Promise<Chore[]> {
+  let q = supabase.from('chores').select('*').order('sort_order').order('created_at');
+  if (kidId) q = q.eq('kid_id', kidId);
+  return check(await q);
+}
+
+export type ChoreInput = Pick<Chore, 'title' | 'icon' | 'stars' | 'repeat' | 'weekdays' | 'due_date' | 'photo_required'>;
+
+export async function addChore(kidId: string, c: ChoreInput, createdBy: 'parent' | 'kid'): Promise<Chore> {
+  return check(await supabase.from('chores').insert({ kid_id: kidId, ...c, created_by: createdBy }).select().single());
+}
+
+export async function updateChore(id: string, fields: Partial<Chore>) {
+  check(await supabase.from('chores').update(fields).eq('id', id));
+}
+
+export async function deleteChore(id: string) {
+  check(await supabase.from('chores').delete().eq('id', id));
+}
+
+export async function listChoreCompletions(kidId?: string, sinceDays = 120): Promise<ChoreCompletion[]> {
+  let q = supabase.from('chore_completions').select('*').gte('completed_on', addDays(todayStr(), -sinceDays)).order('completed_at');
+  if (kidId) q = q.eq('kid_id', kidId);
+  return check(await q);
+}
+
+export async function completeChore(choreId: string, photoPath?: string | null): Promise<ChoreResult> {
+  return check(await supabase.rpc('complete_chore', { p_chore: choreId, p_today: todayStr(), p_photo: photoPath ?? null }));
+}
+
+export async function uncompleteChore(completionId: string) {
+  check(await supabase.rpc('uncomplete_chore', { p_completion: completionId }));
+}
+
+// ---------------- Prize requests ----------------
+
+export async function listPrizeRequests(kidId?: string): Promise<PrizeRequest[]> {
+  let q = supabase.from('prize_requests').select('*').order('created_at', { ascending: false });
+  if (kidId) q = q.eq('kid_id', kidId);
+  return check(await q);
+}
+
+export async function requestPrize(kidId: string, r: { title: string; note: string; suggested_cost: number; photo_path: string | null }) {
+  check(await supabase.from('prize_requests').insert({ kid_id: kidId, ...r }));
+}
+
+export async function decidePrizeRequest(id: string, approve: boolean, cost: number | null, note: string) {
+  check(await supabase.rpc('decide_prize_request', { p_id: id, p_approve: approve, p_cost: cost, p_note: note }));
+}
+
+// ---------------- Photos (proof, prizes, requests) ----------------
+
+/** Shrinks a camera photo before upload so it stays quick on phones. */
+async function shrink(file: File, max = 1280): Promise<Blob> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.82));
+    return blob || file;
+  } catch {
+    return file;
+  }
+}
+
+/** folder is a kid id, or `family/<family id>` for prize photos. */
+export async function uploadPhoto(folder: string, file: File, label = 'photo'): Promise<string> {
+  const blob = await shrink(file);
+  const path = `${folder}/${label}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+  const res = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+  if (res.error) throw new Error(friendly(res.error.message));
+  return path;
+}
+
+const urlCache = new Map<string, { url: string; at: number }>();
+export async function photoUrl(path: string): Promise<string | null> {
+  const hit = urlCache.get(path);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.url;
+  const res = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60 * 24);
+  const url = res.data?.signedUrl ?? null;
+  if (url) urlCache.set(path, { url, at: Date.now() });
+  return url;
+}
+
+export async function setAssignmentPhoto(id: string, path: string | null) {
+  check(await supabase.from('assignments').update({ photo_path: path }).eq('id', id));
 }

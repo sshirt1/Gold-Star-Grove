@@ -1,39 +1,53 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../../lib/api';
-import type { Kid, LedgerEntry, Redemption, Reward } from '../../lib/types';
+import type { FamilyParent, Kid, LedgerEntry, PendingEntry, PrizeRequest, Redemption, Reward } from '../../lib/types';
 import { Avatar } from '../../avatar/Avatar';
 import { DEFAULT_AVATAR } from '../../avatar/types';
 import { HAIR_COLORS, SKIN_TONES, CLOTH_COLORS } from '../../avatar/catalog';
-import { Empty, Sheet, useAction } from '../../components/ui';
+import { Empty, Sheet, useAction, useToast } from '../../components/ui';
+import { Photo, PhotoInput } from '../../components/photos';
+import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
-import { niceDate, dayOf } from '../../lib/dates';
+import { niceDate, dayOf, fmtTime } from '../../lib/dates';
 
-type Tab = 'approvals' | 'kids' | 'prizes' | 'account';
+type Tab = 'approvals' | 'activity' | 'kids' | 'prizes' | 'account';
 
-export function ParentApp({ userId, email, onExit, onSignOut }: { userId: string; email: string; onExit: () => void; onSignOut: () => void }) {
+export function ParentApp({
+  userId, familyId, notice, email, onExit, onSignOut, onFamilyChange,
+}: {
+  userId: string; familyId: string; notice?: string; email: string;
+  onExit: () => void; onSignOut: () => void; onFamilyChange: () => Promise<void> | void;
+}) {
   const [tab, setTab] = useState<Tab>('approvals');
   const [kids, setKids] = useState<Kid[]>([]);
-  const [pending, setPending] = useState<LedgerEntry[]>([]);
+  const [pending, setPending] = useState<PendingEntry[]>([]);
   const [requests, setRequests] = useState<Redemption[]>([]);
+  const [prizeReqs, setPrizeReqs] = useState<PrizeRequest[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [selKid, setSelKid] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { run, busy } = useAction();
+  const toast = useToast();
 
   const load = useCallback(async () => {
-    const [k, p, r, rw] = await Promise.all([api.listKids(), api.listPendingLedger(), api.listRedemptions(), api.listRewards()]);
+    const [k, p, r, rw, pr, n] = await Promise.all([
+      api.listKids(), api.listPendingLedger(), api.listRedemptions(), api.listRewards(), api.listPrizeRequests(), api.familyNames(),
+    ]);
     setKids(k); setPending(p); setRequests(r.filter((x) => x.status === 'requested')); setRewards(rw);
+    setPrizeReqs(pr.filter((x) => x.status === 'pending')); setNames(n);
     setLoading(false);
   }, []);
 
   useEffect(() => { run(load); }, [load, run]);
   useEffect(() => { if (!loading && kids.length === 0) setTab('kids'); }, [loading, kids.length]);
+  useEffect(() => { if (notice) toast(notice); }, [notice, toast]);
 
   const kidById = useMemo(() => new Map(kids.map((k) => [k.id, k])), [kids]);
-  const approvalCount = pending.length + requests.length;
+  const approvalCount = pending.length + requests.length + prizeReqs.length;
   const sel = selKid ? kidById.get(selKid) : null;
 
-  if (sel) return <KidDetail kid={sel} onBack={() => { setSelKid(null); run(load); }} />;
+  if (sel) return <KidDetail kid={sel} names={names} onBack={() => { setSelKid(null); run(load); }} />;
 
   return (
     <div className="app-bg parent-bg">
@@ -45,37 +59,26 @@ export function ParentApp({ userId, email, onExit, onSignOut }: { userId: string
       </header>
       <main className="content">
         {tab === 'approvals' && (
-          <Approvals kids={kidById} pending={pending} requests={requests} busy={busy}
-            onPoints={(ids, ok) => run(async () => { await api.decidePoints(ids, ok); await load(); }, ok ? 'Approved ✓' : 'Rejected')}
+          <Approvals kids={kidById} pending={pending} requests={requests} prizeReqs={prizeReqs} busy={busy}
+            onPoints={(ids, ok, note) => run(async () => { await api.decidePoints(ids, ok, note); await load(); }, ok ? 'Approved ✓' : 'Not approved')}
+            onAmount={(id, amount) => run(async () => { await api.setPendingAmount(id, amount); await load(); }, 'Stars changed')}
             onReward={(id, ok) => run(async () => { await api.decideReward(id, ok); await load(); }, ok ? 'Marked as given 🎁' : 'Denied — stars returned')}
+            onPrizeReq={(id, ok, cost, note) => run(async () => { await api.decidePrizeRequest(id, ok, cost, note); await load(); }, ok ? 'Added to the shop 🎁' : 'Request declined')}
           />
         )}
-        {tab === 'kids' && <KidsTab kids={kids} userId={userId} onOpen={setSelKid} reload={load} />}
-        {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} userId={userId} reload={load} />}
+        {tab === 'activity' && <Activity kids={kidById} names={names} />}
+        {tab === 'kids' && <KidsTab kids={kids} familyId={familyId} onOpen={setSelKid} reload={load} />}
+        {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} familyId={familyId} reload={load} />}
         {tab === 'account' && (
-          <div className="screen">
-            <h1 className="screen-title">Account</h1>
-            <div className="card">
-              <p>Signed in as <b>{email}</b></p>
-              <button className="btn" onClick={onSignOut}>Sign out</button>
-            </div>
-            <div className="card">
-              <h3>How it works</h3>
-              <ul className="help-list">
-                <li>⭐ Kids earn stars when they check off an assignment: 5 for quick, 10 for medium, 25 for big ones.</li>
-                <li>🎁 Bonuses: +5 for finishing 2+ days early (+2 for one day early), +5 for clearing everything due today, and streak bonuses at 3, 5, 10, 15… days.</li>
-                <li>✅ Stars stay <i>pending</i> until you approve them here. Rejecting removes them.</li>
-                <li>🛍️ Kids spend approved stars on avatar items and backgrounds, or request real prizes you create. Real prize requests come to your Approvals tab.</li>
-                <li>🔒 On a shared device, each kid picks their profile and enters their PIN. Getting back to Parent mode needs your password.</li>
-              </ul>
-            </div>
-          </div>
+          <AccountTab userId={userId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut}
+            onFamilyChange={async () => { await onFamilyChange(); await load(); }} />
         )}
       </main>
       <nav className="tabbar">
         <button className={tab === 'approvals' ? 'on' : ''} onClick={() => setTab('approvals')}>
           <span className="tab-icon">✅{approvalCount > 0 && <em className="badge-dot">{approvalCount}</em>}</span><span className="tab-label">Approvals</span>
         </button>
+        <button className={tab === 'activity' ? 'on' : ''} onClick={() => setTab('activity')}><span className="tab-icon">📰</span><span className="tab-label">Activity</span></button>
         <button className={tab === 'kids' ? 'on' : ''} onClick={() => setTab('kids')}><span className="tab-icon">👨‍👩‍👧</span><span className="tab-label">Kids</span></button>
         <button className={tab === 'prizes' ? 'on' : ''} onClick={() => setTab('prizes')}><span className="tab-icon">🎁</span><span className="tab-label">Prizes</span></button>
         <button className={tab === 'account' ? 'on' : ''} onClick={() => setTab('account')}><span className="tab-icon">⚙️</span><span className="tab-label">Account</span></button>
@@ -85,29 +88,53 @@ export function ParentApp({ userId, email, onExit, onSignOut }: { userId: string
 }
 
 function Approvals({
-  kids, pending, requests, busy, onPoints, onReward,
+  kids, pending, requests, prizeReqs, busy, onPoints, onAmount, onReward, onPrizeReq,
 }: {
-  kids: Map<string, Kid>; pending: LedgerEntry[]; requests: Redemption[]; busy: boolean;
-  onPoints: (ids: string[], ok: boolean) => void; onReward: (id: string, ok: boolean) => void;
+  kids: Map<string, Kid>; pending: PendingEntry[]; requests: Redemption[]; prizeReqs: PrizeRequest[]; busy: boolean;
+  onPoints: (ids: string[], ok: boolean, note?: string) => void; onAmount: (id: string, amount: number) => void;
+  onReward: (id: string, ok: boolean) => void; onPrizeReq: (id: string, ok: boolean, cost: number | null, note: string) => void;
 }) {
-  const byKid = new Map<string, LedgerEntry[]>();
+  const [review, setReview] = useState<PendingEntry | null>(null);
+  const [reqEdit, setReqEdit] = useState<{ r: PrizeRequest; cost: number; note: string } | null>(null);
+  const byKid = new Map<string, PendingEntry[]>();
   pending.forEach((e) => byKid.set(e.kid_id, [...(byKid.get(e.kid_id) || []), e]));
+  const nothing = pending.length === 0 && requests.length === 0 && prizeReqs.length === 0;
   return (
     <div className="screen">
       <h1 className="screen-title">Approvals</h1>
-      {pending.length === 0 && requests.length === 0 && <Empty emoji="🎉" title="All caught up!"><p>Nothing waiting for you right now.</p></Empty>}
+      {nothing && <Empty emoji="🎉" title="All caught up!"><p>Nothing waiting for you right now.</p></Empty>}
 
       {requests.length > 0 && (
         <section className="card">
-          <h2>🎁 Prize requests</h2>
+          <h2>🎁 Prizes to hand out</h2>
           {requests.map((r) => {
             const k = kids.get(r.kid_id);
             return (
               <div key={r.id} className="approve-row">
                 <span className="prize-emoji">{r.emoji}</span>
-                <div className="grow"><b>{k?.name}</b> wants <b>{r.title}</b><div className="muted small">★ {r.cost} · {niceDate(dayOf(r.created_at))}</div></div>
+                <div className="grow"><b>{k?.name}</b> bought <b>{r.title}</b><div className="muted small">★ {r.cost} · {niceDate(dayOf(r.created_at))}</div></div>
                 <button className="btn btn-small" disabled={busy} onClick={() => onReward(r.id, false)}>Deny</button>
                 <button className="btn btn-small btn-primary" disabled={busy} onClick={() => onReward(r.id, true)}>Given ✓</button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {prizeReqs.length > 0 && (
+        <section className="card">
+          <h2>💡 Prize ideas from your kids</h2>
+          {prizeReqs.map((r) => {
+            const k = kids.get(r.kid_id);
+            return (
+              <div key={r.id} className="approve-row">
+                {r.photo_path ? <Photo path={r.photo_path} size={48} alt={r.title} /> : <span className="prize-emoji">💡</span>}
+                <div className="grow">
+                  <b>{k?.name}</b> would like <b>{r.title}</b>
+                  <div className="muted small">Suggested ★ {r.suggested_cost} · {niceDate(dayOf(r.created_at))}</div>
+                  {r.note && <div className="hist-note">“{r.note}”</div>}
+                </div>
+                <button className="btn btn-small btn-primary" disabled={busy} onClick={() => setReqEdit({ r, cost: r.suggested_cost, note: '' })}>Review</button>
               </div>
             );
           })}
@@ -123,25 +150,236 @@ function Approvals({
               <h2 className="with-avatar">{k && <Avatar config={k.avatar} size={36} headOnly />} {k?.name || 'Kid'} <span className="muted">· +{total} ★</span></h2>
               <button className="btn btn-primary btn-small" disabled={busy} onClick={() => onPoints(entries.map((e) => e.id), true)}>Approve all</button>
             </div>
-            {entries.map((e) => (
-              <div key={e.id} className="approve-row">
-                <div className="grow">
-                  <span>{e.reason}</span>
-                  <div className="muted small">{niceDate(dayOf(e.created_at))}</div>
+            {entries.map((e) => {
+              const photo = e.chore_completions?.photo_path || e.assignments?.photo_path;
+              return (
+                <div key={e.id} className="approve-row">
+                  {photo && <Photo path={photo} size={44} alt="Proof photo" />}
+                  <div className="grow">
+                    <span>{e.reason}</span>
+                    <div className="muted small">{SOURCE_LABEL[sourceOf(e)]} · {niceDate(dayOf(e.created_at))}</div>
+                  </div>
+                  <button className="amount-btn" onClick={() => setReview(e)} title="Change stars or add a note">+{e.amount} ✏️</button>
+                  <button className="btn btn-small" disabled={busy} onClick={() => onPoints([e.id], false)} title="Don't approve">✕</button>
+                  <button className="btn btn-small btn-primary" disabled={busy} onClick={() => onPoints([e.id], true)} title="Approve">✓</button>
                 </div>
-                <b className="ok-text">+{e.amount}</b>
-                <button className="btn btn-small" disabled={busy} onClick={() => onPoints([e.id], false)} title="Reject">✕</button>
-                <button className="btn btn-small btn-primary" disabled={busy} onClick={() => onPoints([e.id], true)} title="Approve">✓</button>
-              </div>
-            ))}
+              );
+            })}
           </section>
         );
       })}
+
+      <Sheet open={!!review} onClose={() => setReview(null)} title="Review stars">
+        {review && <ReviewForm entry={review} kid={kids.get(review.kid_id)} busy={busy}
+          onDone={async (amount, ok, note) => {
+            if (ok && amount !== review.amount) await onAmount(review.id, amount);
+            onPoints([review.id], ok, note);
+            setReview(null);
+          }} />}
+      </Sheet>
+
+      <Sheet open={!!reqEdit} onClose={() => setReqEdit(null)} title="Prize idea">
+        {reqEdit && (
+          <div className="form">
+            {reqEdit.r.photo_path && <Photo path={reqEdit.r.photo_path} size={120} alt={reqEdit.r.title} />}
+            <p><b>{kids.get(reqEdit.r.kid_id)?.name}</b> asked for <b>{reqEdit.r.title}</b> and suggested <b>★ {reqEdit.r.suggested_cost}</b>.</p>
+            {reqEdit.r.note && <p className="hist-note">“{reqEdit.r.note}”</p>}
+            <label className="field"><span>Star price (change it if you like)</span>
+              <input type="number" min={0} value={reqEdit.cost} onChange={(e) => setReqEdit({ ...reqEdit, cost: +e.target.value })} />
+            </label>
+            <label className="field"><span>Note to {kids.get(reqEdit.r.kid_id)?.name} <em className="muted">(optional)</em></span>
+              <input value={reqEdit.note} onChange={(e) => setReqEdit({ ...reqEdit, note: e.target.value })} placeholder="e.g. Great idea!" maxLength={140} />
+            </label>
+            <p className="muted small">Adding it puts it in {kids.get(reqEdit.r.kid_id)?.name}'s shop only. You can edit it later in Prizes.</p>
+            <div className="form-actions">
+              <button className="btn" disabled={busy} onClick={() => { onPrizeReq(reqEdit.r.id, false, null, reqEdit.note); setReqEdit(null); }}>Not now</button>
+              <button className="btn btn-primary" disabled={busy || reqEdit.cost < 0} onClick={() => { onPrizeReq(reqEdit.r.id, true, Math.round(reqEdit.cost), reqEdit.note); setReqEdit(null); }}>
+                Add for ★ {Math.round(reqEdit.cost) || 0}
+              </button>
+            </div>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }
 
-function KidsTab({ kids, userId, onOpen, reload }: { kids: Kid[]; userId: string; onOpen: (id: string) => void; reload: () => Promise<void> }) {
+function ReviewForm({ entry, kid, busy, onDone }: { entry: PendingEntry; kid?: Kid; busy: boolean; onDone: (amount: number, ok: boolean, note: string) => void }) {
+  const [amount, setAmount] = useState(entry.amount);
+  const [note, setNote] = useState('');
+  const photo = entry.chore_completions?.photo_path || entry.assignments?.photo_path;
+  return (
+    <div className="form">
+      <p><b>{kid?.name}</b> · {entry.reason}</p>
+      {photo && <Photo path={photo} size={160} alt="Proof photo" />}
+      <label className="field"><span>Stars</span>
+        <div className="row">
+          <button className="btn btn-small" onClick={() => setAmount(Math.max(0, amount - 1))}>−</button>
+          <input type="number" min={0} max={1000} value={amount} onChange={(e) => setAmount(Math.max(0, +e.target.value))} style={{ maxWidth: 90, textAlign: 'center' }} />
+          <button className="btn btn-small" onClick={() => setAmount(amount + 1)}>+</button>
+          {amount !== entry.amount && <span className="muted small">was {entry.amount}</span>}
+        </div>
+      </label>
+      <label className="field"><span>Note <em className="muted">(optional, {kid?.name} will see it)</em></span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Awesome job on the dishes!" maxLength={140} />
+      </label>
+      <div className="form-actions">
+        <button className="btn" disabled={busy} onClick={() => onDone(amount, false, note)}>Don't approve</button>
+        <button className="btn btn-primary" disabled={busy} onClick={() => onDone(amount, true, note)}>Approve +{amount} ★</button>
+      </div>
+    </div>
+  );
+}
+
+function Activity({ kids, names }: { kids: Map<string, Kid>; names: Record<string, string> }) {
+  const [items, setItems] = useState<LedgerEntry[] | null>(null);
+  const [kidFilter, setKidFilter] = useState<string>('');
+  useEffect(() => { api.listRecentLedger(30).then(setItems).catch(() => setItems([])); }, []);
+  if (!items) return <div className="loading"><div className="spinner" /></div>;
+  const list = items.filter((e) => !kidFilter || e.kid_id === kidFilter);
+  const days = new Map<string, LedgerEntry[]>();
+  list.forEach((e) => { const d = dayOf(e.created_at); days.set(d, [...(days.get(d) || []), e]); });
+  const who = (id?: string | null) => (id && names[id]) || null;
+  return (
+    <div className="screen">
+      <h1 className="screen-title">Activity</h1>
+      <p className="muted">The last 30 days of homework, chores, stars and shopping.</p>
+      {kids.size > 1 && (
+        <div className="chip-row">
+          <button className={`chip ${!kidFilter ? 'chip-on' : ''}`} onClick={() => setKidFilter('')}>Everyone</button>
+          {[...kids.values()].map((k) => <button key={k.id} className={`chip ${kidFilter === k.id ? 'chip-on' : ''}`} onClick={() => setKidFilter(k.id)}>{k.name}</button>)}
+        </div>
+      )}
+      {!list.length && <Empty emoji="📰" title="Nothing yet"><p>When your kids finish homework or chores, it shows up here.</p></Empty>}
+      {[...days.entries()].map(([d, es]) => (
+        <section key={d} className="card">
+          <h3>{niceDate(d)}</h3>
+          {es.map((e) => {
+            const k = kids.get(e.kid_id);
+            const src = sourceOf(e);
+            const text = e.kind === 'purchase' ? `bought ${purchaseName(e)}`
+              : e.kind === 'reward' ? `cashed in ${e.reason.replace(/^Prize: /, '')}`
+              : e.kind === 'refund' ? `got stars back: ${e.reason.replace(/^Refund: /, '')}`
+              : e.kind === 'adjust' ? `${e.amount >= 0 ? 'got' : 'lost'} stars: ${e.reason}`
+              : e.reason.replace(/^Finished: /, 'finished ').replace(/^Chore: /, 'did a chore: ');
+            const status = e.status === 'pending' ? '⏳ waiting'
+              : e.status === 'rejected' ? `✕ not approved${who(e.decided_by) ? ` by ${who(e.decided_by)}` : ''}`
+              : e.kind === 'adjust' ? (who(e.decided_by) ? `by ${who(e.decided_by)}` : '')
+              : (e.kind === 'earn' || e.kind === 'bonus') && who(e.decided_by) ? `✓ ${who(e.decided_by)}` : '';
+            return (
+              <div key={e.id} className="feed-row">
+                {k && <Avatar config={k.avatar} size={30} headOnly />}
+                <div className="grow">
+                  <span><b>{k?.name}</b> {text}</span>
+                  <div className="muted small">{SOURCE_LABEL[src]} · {fmtTime(e.created_at)}{status ? ` · ${status}` : ''}</div>
+                  {e.note && <div className="hist-note">💬 {e.note}</div>}
+                </div>
+                <b className={e.amount >= 0 ? 'plus' : 'minus'}>{e.amount >= 0 ? '+' : '−'}{Math.abs(e.amount)}</b>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange }: {
+  userId: string; email: string; hasKids: boolean; onSignOut: () => void; onFamilyChange: () => Promise<void>;
+}) {
+  const [parents, setParents] = useState<FamilyParent[]>([]);
+  const [name, setName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const { run, busy } = useAction();
+  const load = useCallback(async () => {
+    const ps = await api.familyParents();
+    setParents(ps);
+    setName(ps.find((p) => p.is_me)?.display_name || '');
+  }, []);
+  useEffect(() => { run(load); }, [load, run]);
+  const me = parents.find((p) => p.is_me);
+  const iAmOwner = !!me?.is_owner;
+  const alone = parents.length <= 1;
+
+  return (
+    <div className="screen">
+      <h1 className="screen-title">Account</h1>
+      <div className="card">
+        <p>Signed in as <b>{email}</b></p>
+        <label className="field"><span>Your name <em className="muted">(kids see "Approved by …")</em></span>
+          <div className="row">
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="e.g. Mom, Dad, Grandma" />
+            <button className="btn" disabled={busy || !name.trim() || name === me?.display_name} onClick={() => run(async () => { await api.setDisplayName(name); await load(); }, 'Saved')}>Save</button>
+          </div>
+        </label>
+        <button className="btn" onClick={onSignOut}>Sign out</button>
+      </div>
+
+      <div className="card">
+        <h3>👨‍👩‍👧 Parents in this family</h3>
+        {parents.map((p) => (
+          <div key={p.id} className="approve-row">
+            <span className="prize-emoji">{p.is_owner ? '👑' : '🧑'}</span>
+            <div className="grow"><b>{p.display_name || 'Parent'}</b>{p.is_me && <span className="muted"> (you)</span>}<div className="muted small">{p.is_owner ? 'Main account' : 'Parent'}</div></div>
+            {!p.is_owner && (iAmOwner || p.is_me) && (
+              <button className="btn btn-small danger" disabled={busy} onClick={() => confirm(p.is_me ? 'Leave this family? You will no longer see the kids.' : `Remove ${p.display_name || 'this parent'}?`) && run(async () => {
+                await api.removeParent(p.id);
+                if (p.is_me) await onFamilyChange(); else await load();
+              }, p.is_me ? 'You left the family' : 'Removed')}>{p.is_me ? 'Leave' : 'Remove'}</button>
+            )}
+          </div>
+        ))}
+        <p className="muted small">Every parent can add homework and chores, approve stars, and manage prizes. Each approval shows who did it.</p>
+
+        <h3>Invite another parent</h3>
+        {code ? (
+          <div className="invite-code">
+            <p>Share this code. It works once, for 14 days:</p>
+            <div className="code-big">{code}</div>
+            <p className="muted small">They open Gold Star Groove, tap <b>New account</b>, and enter the code. {inviteEmail && `Or they can just sign up with ${inviteEmail} and they'll join automatically.`}</p>
+            {'share' in navigator && <button className="btn" onClick={() => navigator.share({ text: `Join our family on Gold Star Groove! Tap "New account" and use invite code ${code}: ${location.href.split('#')[0]}` }).catch(() => {})}>Share…</button>}
+            <button className="btn btn-ghost" onClick={() => { setCode(''); setInviteEmail(''); }}>Done</button>
+          </div>
+        ) : (
+          <>
+            <label className="field"><span>Their email <em className="muted">(optional — they join automatically when they sign up with it)</em></span>
+              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="other.parent@example.com" />
+            </label>
+            <button className="btn btn-primary" disabled={busy} onClick={() => run(async () => setCode(await api.createInvite(inviteEmail)))}>Create invite code</button>
+          </>
+        )}
+      </div>
+
+      {alone && !hasKids && (
+        <div className="card">
+          <h3>Have an invite code?</h3>
+          <p className="muted small">If another parent already set up your kids, join their family here.</p>
+          <div className="row">
+            <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} maxLength={6} placeholder="K7PX2M" />
+            <button className="btn btn-primary" disabled={busy || joinCode.trim().length < 6} onClick={() => run(async () => { await api.joinFamily(joinCode); setJoinCode(''); await onFamilyChange(); }, 'You joined the family! 🎉')}>Join</button>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <h3>How it works</h3>
+        <ul className="help-list">
+          <li>⭐ Homework earns 5 (quick), 10 (medium) or 25 (big) stars, plus bonuses for finishing early, clearing the day, and streaks.</li>
+          <li>🧹 Chores earn the stars you set. They can repeat every day, on certain days, or once a week. Missed chores just disappear (and reset the streak).</li>
+          <li>✅ Stars stay <i>pending</i> until a parent approves them. Tap the star amount to change it or add a note before approving.</li>
+          <li>📸 Mark a chore "photo required" and your kid snaps a picture to check it off.</li>
+          <li>🛍️ Kids spend stars on avatar items, backgrounds and real prizes, and can suggest new prizes for you to price.</li>
+          <li>🔒 On a shared device, each kid picks their profile and enters their PIN. Getting back to Parent mode needs your password.</li>
+        </ul>
+        <p className="muted small">Account id: {userId.slice(0, 8)}</p>
+      </div>
+    </div>
+  );
+}
+
+function KidsTab({ kids, familyId, onOpen, reload }: { kids: Kid[]; familyId: string; onOpen: (id: string) => void; reload: () => Promise<void> }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [pin, setPinV] = useState('');
@@ -154,7 +392,7 @@ function KidsTab({ kids, userId, onOpen, reload }: { kids: Kid[]; userId: string
       skin: pick(SKIN_TONES), hairColor: pick(HAIR_COLORS.slice(0, 8)), topColor: pick(CLOTH_COLORS.slice(0, 11)),
       hair: pick(['short', 'bob', 'long', 'ponytail', 'afro', 'pigtails', 'sidepart', 'bun']),
     };
-    const k = await api.createKid(userId, name.trim(), avatar);
+    const k = await api.createKid(familyId, name.trim(), avatar);
     if (pin) await api.setPin(k.id, pin);
     setName(''); setPinV(''); setAdding(false);
     await reload();
@@ -206,16 +444,20 @@ const PRIZE_IDEAS = [
   { emoji: '🌙', title: 'Stay up 30 min later', cost: 80 },
   { emoji: '🎬', title: 'Family movie night pick', cost: 120 },
   { emoji: '🧹', title: 'Skip a chore', cost: 90 },
+  { emoji: '🍳', title: 'Breakfast in bed', cost: 120 },
+  { emoji: '🎳', title: 'Bowling or mini golf', cost: 400 },
+  { emoji: '👯', title: 'Sleepover with a friend', cost: 350 },
+  { emoji: '📚', title: 'New book of my choice', cost: 200 },
   { emoji: '🛝', title: 'Trip to the park', cost: 150 },
   { emoji: '🎮', title: 'New game or toy', cost: 500 },
   { emoji: '💵', title: '$5 allowance bonus', cost: 300 },
 ];
 
-function PrizesTab({ rewards, kids, userId, reload }: { rewards: Reward[]; kids: Kid[]; userId: string; reload: () => Promise<void> }) {
+function PrizesTab({ rewards, kids, familyId, reload }: { rewards: Reward[]; kids: Kid[]; familyId: string; reload: () => Promise<void> }) {
   const [edit, setEdit] = useState<Partial<Reward> | null>(null);
   const { run, busy } = useAction();
   const save = () => edit && run(async () => {
-    await api.saveReward({ ...edit, parent_id: userId, title: edit.title?.trim() || 'Prize', cost: Math.max(0, Math.round(edit.cost || 0)) });
+    await api.saveReward({ ...edit, parent_id: familyId, title: edit.title?.trim() || 'Prize', cost: Math.max(0, Math.round(edit.cost || 0)) });
     setEdit(null);
     await reload();
   }, 'Prize saved');
@@ -227,7 +469,7 @@ function PrizesTab({ rewards, kids, userId, reload }: { rewards: Reward[]; kids:
       <div className="prize-list">
         {rewards.map((r) => (
           <div key={r.id} className={`prize card ${r.active ? '' : 'inactive'}`}>
-            <span className="prize-emoji">{r.emoji}</span>
+            {r.photo_path ? <Photo path={r.photo_path} size={48} alt={r.title} /> : <span className="prize-emoji">{r.emoji}</span>}
             <div className="prize-main">
               <b>{r.title}</b>
               <small className="muted">★ {r.cost} · {r.kid_id ? `Only ${kids.find((k) => k.id === r.kid_id)?.name}` : 'All kids'}{r.active ? '' : ' · hidden'}</small>
@@ -253,6 +495,9 @@ function PrizesTab({ rewards, kids, userId, reload }: { rewards: Reward[]; kids:
               <div className="icon-pick">{['🎁', '📱', '🍕', '🍦', '🌙', '🎬', '🧹', '🛝', '🎮', '💵', '🧸', '📚', '🎨', '⚽', '🏊', '🍪', '🎡', '👯'].map((em) => (
                 <button key={em} className={edit.emoji === em ? 'on' : ''} onClick={() => setEdit({ ...edit, emoji: em })}>{em}</button>
               ))}</div>
+            </div>
+            <div className="field"><span>Photo <em className="muted">(optional — show the real thing!)</em></span>
+              <PhotoInput folder={`family/${familyId}`} value={edit.photo_path || null} onChange={(photo_path) => setEdit({ ...edit, photo_path })} label="📷 Take or choose a photo" />
             </div>
             <label className="field"><span>Cost in stars</span><input type="number" min={0} value={edit.cost ?? 0} onChange={(e) => setEdit({ ...edit, cost: +e.target.value })} /></label>
             <p className="muted small">Tip: a typical day of homework earns about 20–40 stars. Small prizes at 30–80, big ones at 300+ teach saving up.</p>

@@ -6,7 +6,8 @@ export interface Theme {
   bg?: string; // background id from themes.ts, or 'photo'
   accent?: string;
   photoPath?: string; // storage path when bg === 'photo'
-  goalItem?: string; // shop item or reward id the kid is saving for
+  goalItem?: string; // V1: single item the kid was saving for (migrated into wishlist)
+  wishlist?: string[]; // up to 5 shop item / 'bg:' / 'reward:' ids, first = top wish
   sound?: boolean;
 }
 
@@ -51,6 +52,7 @@ export interface Assignment {
   completed_on: string | null;
   created_by: string;
   created_at: string;
+  photo_path?: string | null;
   assignment_steps?: Step[];
 }
 
@@ -72,6 +74,17 @@ export interface LedgerEntry {
   assignment_id: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
+  decided_at?: string | null;
+  decided_by?: string | null;
+  note?: string | null;
+  chore_id?: string | null;
+  completion_id?: string | null;
+}
+
+/** A pending entry joined with what it was earned for (for the approval screen). */
+export interface PendingEntry extends LedgerEntry {
+  assignments?: { title: string; photo_path: string | null } | null;
+  chore_completions?: { photo_path: string | null } | null;
 }
 
 export interface Reward {
@@ -82,6 +95,7 @@ export interface Reward {
   emoji: string;
   cost: number;
   active: boolean;
+  photo_path?: string | null;
 }
 
 export interface Redemption {
@@ -93,6 +107,8 @@ export interface Redemption {
   cost: number;
   status: 'requested' | 'approved' | 'denied';
   created_at: string;
+  decided_at?: string | null;
+  decided_by?: string | null;
 }
 
 export interface CompleteResult {
@@ -103,3 +119,52 @@ export interface CompleteResult {
 
 export const SIZE_POINTS: Record<Size, number> = { small: 5, medium: 10, big: 25 };
 export const SIZE_LABEL: Record<Size, string> = { small: 'Quick', medium: 'Medium', big: 'Big' };
+
+export type ChoreRepeat = 'once' | 'daily' | 'weekdays' | 'weekly';
+
+export interface Chore {
+  id: string;
+  kid_id: string;
+  title: string;
+  icon: string;
+  stars: number;
+  repeat: ChoreRepeat;
+  weekdays: number[]; // 0 = Sunday
+  due_date: string | null;
+  photo_required: boolean;
+  active: boolean;
+  created_by: 'parent' | 'kid';
+  created_by_user: string | null;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ChoreCompletion {
+  id: string;
+  chore_id: string;
+  kid_id: string;
+  period_key: string;
+  completed_on: string;
+  completed_at: string;
+  photo_path: string | null;
+}
+
+export interface PrizeRequest {
+  id: string;
+  kid_id: string;
+  title: string;
+  note: string;
+  suggested_cost: number;
+  photo_path: string | null;
+  status: 'pending' | 'approved' | 'declined';
+  final_cost: number | null;
+  reward_id: string | null;
+  decided_by: string | null;
+  parent_note: string | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface FamilyParent { id: string; display_name: string; is_owner: boolean; is_me: boolean }
+
+export interface ChoreResult extends CompleteResult { completionId: string }

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { Assignment, LedgerEntry, Subject, TimeSession } from '../lib/types';
+import type { Assignment, Chore, ChoreCompletion, LedgerEntry, Subject, TimeSession } from '../lib/types';
+import { allChoresStreak, choreStreak } from '../lib/chores';
+import { sourceOf } from './History';
 import { addDays, dayOf, fmtDuration, fmtTime, niceDate, todayStr, weekStart, weekdayShort, parseDate } from '../lib/dates';
 import { badges, secondsByDay, secondsBySubject, sessionSeconds, streaks } from '../lib/stats';
 import { BarChart } from './ui';
@@ -32,8 +34,11 @@ export function WeeklyRecap({ assignments, sessions }: { assignments: Assignment
 }
 
 export function StatsView({
-  assignments, sessions, subjects, ledger, showBadges = true,
-}: { assignments: Assignment[]; sessions: TimeSession[]; subjects: Subject[]; ledger: LedgerEntry[]; showBadges?: boolean }) {
+  assignments, sessions, subjects, ledger, chores = [], completions = [], showBadges = true,
+}: {
+  assignments: Assignment[]; sessions: TimeSession[]; subjects: Subject[]; ledger: LedgerEntry[];
+  chores?: Chore[]; completions?: ChoreCompletion[]; showBadges?: boolean;
+}) {
   const [range, setRange] = useState<7 | 14 | 30>(7);
   const [logDays, setLogDays] = useState(7);
   const today = todayStr();
@@ -52,6 +57,24 @@ export function StatsView({
   const bySubject = secondsBySubject(sessions.filter((s) => dayOf(s.started_at) > addDays(today, -range)), assignments, subjects);
   const maxSubj = Math.max(1, ...bySubject.map((x) => x.seconds));
   const bs = badges(assignments, sessions, subjects);
+
+  // Stars by where they came from, and chore numbers
+  const since = addDays(today, -range + 1);
+  const earned = { homework: 0, chore: 0, grownup: 0 };
+  for (const e of ledger) {
+    if (e.status !== 'approved' || e.amount <= 0 || dayOf(e.created_at) < since) continue;
+    const src = sourceOf(e);
+    if (src !== 'shop') earned[src] += e.amount;
+  }
+  const earnedTotal = earned.homework + earned.chore + earned.grownup;
+  const choreChart = Array.from({ length: range }, (_, i) => {
+    const d = addDays(today, i - range + 1);
+    const lbl = range === 7 ? weekdayShort(d) : range === 14 ? weekdayShort(d).slice(0, 2) : String(parseDate(d).getDate());
+    return { label: lbl, value: completions.filter((c) => c.completed_on === d).length, highlight: d === today };
+  });
+  const choresInRange = choreChart.reduce((t, x) => t + x.value, 0);
+  const bestChore = chores.reduce<{ c: Chore | null; n: number }>((b, c) => { const n = choreStreak(c, completions); return n > b.n ? { c, n } : b; }, { c: null, n: 0 });
+  const allStreak = allChoresStreak(chores, completions);
 
   // log grouped by day
   const logGroups: { day: string; items: TimeSession[]; total: number }[] = [];
@@ -84,6 +107,34 @@ export function StatsView({
           {fmtDuration(rangeTotal * 60)} total · {daysWithWork} day{daysWithWork === 1 ? '' : 's'} with homework · avg {fmtDuration(daysWithWork ? (rangeTotal * 60) / daysWithWork : 0)} on those days
         </p>
       </div>
+
+      {earnedTotal > 0 && (
+        <div className="card">
+          <h3>Where stars came from <span className="muted small">(last {range} days)</span></h3>
+          <div className="source-bar">
+            {earned.homework > 0 && <div style={{ flex: earned.homework, background: '#4fa3ff' }} />}
+            {earned.chore > 0 && <div style={{ flex: earned.chore, background: '#3fae5a' }} />}
+            {earned.grownup > 0 && <div style={{ flex: earned.grownup, background: '#ffb703' }} />}
+          </div>
+          <div className="source-legend">
+            <span><i style={{ background: '#4fa3ff' }} />📚 Homework <b>{earned.homework}</b></span>
+            <span><i style={{ background: '#3fae5a' }} />🧹 Chores <b>{earned.chore}</b></span>
+            {earned.grownup > 0 && <span><i style={{ background: '#ffb703' }} />💛 Bonus <b>{earned.grownup}</b></span>}
+          </div>
+        </div>
+      )}
+
+      {chores.length > 0 && (
+        <div className="card">
+          <h3>Chores</h3>
+          <div className="stat-tiles mini">
+            <div className="stat-tile"><span>🧹</span><b>{choresInRange}</b><small>done ({range}d)</small></div>
+            <div className="stat-tile"><span>🌟</span><b>{allStreak}</b><small>all-done streak</small></div>
+            <div className="stat-tile"><span>🔥</span><b>{bestChore.n}</b><small>{bestChore.c ? `${bestChore.c.icon} best streak` : 'best streak'}</small></div>
+          </div>
+          <BarChart data={choreChart} format={(n) => String(Math.round(n))} />
+        </div>
+      )}
 
       {bySubject.length > 0 && (
         <div className="card">
