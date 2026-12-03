@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ICON_GROUPS } from '../lib/subjects';
 
 // ---------------- Modal / bottom sheet ----------------
 export function Sheet({
@@ -160,6 +161,26 @@ export function Empty({ emoji, title, children }: { emoji: string; title: string
       <div className="empty-emoji">{emoji}</div>
       <h3>{title}</h3>
       {children}
+    </div>
+  );
+}
+
+/** Emoji picker with category chips (used for subjects and chores). */
+export function IconPicker({ value, onChange, start = 0 }: { value: string; onChange: (icon: string) => void; start?: number }) {
+  const initial = Math.max(0, ICON_GROUPS.findIndex((g) => g.icons.includes(value)));
+  const [group, setGroup] = useState(value ? initial : start);
+  return (
+    <div className="icon-picker">
+      <div className="chip-row">
+        {ICON_GROUPS.map((g, i) => (
+          <button key={g.name} type="button" className={`chip ${group === i ? 'chip-on' : ''}`} onClick={() => setGroup(i)}>{g.icons[0]} {g.name}</button>
+        ))}
+      </div>
+      <div className="icon-pick">
+        {ICON_GROUPS[group].icons.map((ic) => (
+          <button key={ic} type="button" className={value === ic ? 'on' : ''} onClick={() => onChange(ic)}>{ic}</button>
+        ))}
+      </div>
     </div>
   );
 }

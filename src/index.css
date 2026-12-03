@@ -499,3 +499,6 @@ input[type='checkbox'] { width: auto; }
   .subject-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .hero-avatar svg { width: 120px; height: 156px; }
 }
+.icon-picker .chip-row { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; gap: 6px; }
+.icon-picker .chip { white-space: nowrap; padding: 5px 10px; font-size: 13px; }
+.icon-picker .icon-pick { max-height: 180px; overflow-y: auto; }

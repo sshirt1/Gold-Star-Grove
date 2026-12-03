@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import * as api from '../lib/api';
 import type { Subject } from '../lib/types';
-import { SUBJECT_COLORS, SUBJECT_ICONS, SUBJECT_PRESETS } from '../lib/subjects';
-import { useAction } from './ui';
+import { SUBJECT_COLORS, SUBJECT_PRESETS } from '../lib/subjects';
+import { useAction, IconPicker } from './ui';
 
 export function SubjectManager({ kidId, subjects, onChange }: { kidId: string; subjects: Subject[]; onChange: () => Promise<void> }) {
   const { run, busy } = useAction();
@@ -66,7 +66,7 @@ export function SubjectManager({ kidId, subjects, onChange }: { kidId: string; s
       {editing && (
         <div className="card inset">
           <label className="field"><span>Name</span><input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
-          <div className="field"><span>Icon</span><div className="icon-pick">{SUBJECT_ICONS.map((ic) => <button key={ic} className={editing.icon === ic ? 'on' : ''} onClick={() => setEditing({ ...editing, icon: ic })}>{ic}</button>)}</div></div>
+          <div className="field"><span>Icon</span><IconPicker value={editing.icon} onChange={(icon) => setEditing({ ...editing, icon })} /></div>
           <div className="field"><span>Color</span><div className="swatches">{SUBJECT_COLORS.map((c) => <button key={c} className={`swatch ${editing.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setEditing({ ...editing, color: c })} />)}</div></div>
           <div className="form-actions">
             <button className="btn danger" onClick={() => confirm(`Delete ${editing.name} and its assignments?`) && run(async () => { await api.deleteSubject(editing.id); setEditing(null); await onChange(); })}>Delete</button>
@@ -83,7 +83,7 @@ export function SubjectManager({ kidId, subjects, onChange }: { kidId: string; s
         <summary>+ Add a different subject</summary>
         <div className="card inset">
           <label className="field"><span>Name</span><input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="e.g. Robotics" /></label>
-          <div className="field"><span>Icon</span><div className="icon-pick">{SUBJECT_ICONS.map((ic) => <button key={ic} className={custom.icon === ic ? 'on' : ''} onClick={() => setCustom({ ...custom, icon: ic })}>{ic}</button>)}</div></div>
+          <div className="field"><span>Icon</span><IconPicker value={custom.icon} onChange={(icon) => setCustom({ ...custom, icon })} /></div>
           <div className="field"><span>Color</span><div className="swatches">{SUBJECT_COLORS.map((c) => <button key={c} className={`swatch ${custom.color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setCustom({ ...custom, color: c })} />)}</div></div>
           <button className="btn btn-primary" disabled={!custom.name.trim() || busy} onClick={() => run(async () => {
             await api.addSubject(kidId, { ...custom, name: custom.name.trim() }, subjects.length);
