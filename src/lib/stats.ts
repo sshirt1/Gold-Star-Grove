@@ -6,6 +6,11 @@ export function sessionSeconds(s: TimeSession, now = Date.now()) {
   return Math.max(0, (end - new Date(s.started_at).getTime()) / 1000);
 }
 
+/** Chores finished all-time (from the star log, which keeps every chore check-off that wasn't rejected). */
+export function choresDone(ledger: LedgerEntry[]) {
+  return ledger.filter((e) => e.kind === 'earn' && e.status !== 'rejected' && (e.chore_id || e.reason.startsWith('Chore:'))).length;
+}
+
 export function points(ledger: LedgerEntry[]) {
   let balance = 0, pending = 0, earnedTotal = 0;
   for (const e of ledger) {

@@ -4,55 +4,58 @@ import * as api from '../../lib/api';
 import { ITEMS, itemById, meetsUnlock, unlockText, SLOT_FIELD, type Item, type Progress } from '../../avatar/catalog';
 import { Avatar } from '../../avatar/Avatar';
 import { withDefaults } from '../../avatar/types';
-import { BACKGROUNDS, bgById, bgItemId } from '../../lib/themes';
+import { BACKGROUNDS, bgItemId } from '../../lib/themes';
 import { points, streaks, totalSeconds } from '../../lib/stats';
 import { ProgressBar, Sheet, StarCount, useAction, Empty } from '../../components/ui';
 import { burst, sounds } from '../../lib/fx';
-import type { Reward } from '../../lib/types';
+import { getWishlist, resolveWishes, withWishlist, WISH_MAX } from '../../lib/wish';
+import { choresDone } from '../../lib/stats';
+import { PurchaseHistory } from '../../components/History';
+import { Photo, PhotoInput } from '../../components/photos';
 
-export const SLOT_EMOJI: Record<string, string> = {
-  hair: '💇', top: '👕', bottom: '👖', shoes: '👟', hat: '🎩', glasses: '🕶️', earrings: '💎', necklace: '📿',
-  bracelet: '⌚', back: '🦋', pet: '🐾', eyes: '👀', mouth: '😄', brows: '🤨',
-};
+export { SLOT_EMOJI } from '../../lib/wish';
 
-export function goalInfo(goal: string | undefined, rewards: Reward[]) {
-  if (!goal) return null;
-  if (goal.startsWith('reward:')) {
-    const r = rewards.find((x) => x.id === goal.slice(7));
-    return r ? { name: r.title, emoji: r.emoji, cost: r.cost } : null;
-  }
-  if (goal.startsWith('bg:')) {
-    const b = bgById(goal.slice(3));
-    return { name: b.name + ' background', emoji: '🖼️', cost: b.price };
-  }
-  const it = itemById(goal);
-  return it && !it.unlock ? { name: it.name, emoji: SLOT_EMOJI[it.slot] || '🎁', cost: it.price } : null;
-}
-
-type Tab = 'avatar' | 'backgrounds' | 'prizes';
+type Tab = 'avatar' | 'backgrounds' | 'prizes' | 'wishes' | 'mine';
 
 export function Shop() {
-  const { kid, ledger, owned, rewards, redemptions, assignments, sessions, reload, setKid } = useKid();
+  const { kid, ledger, owned, rewards, redemptions, assignments, sessions, prizeRequests, names, reload, setKid } = useKid();
   const { run, busy } = useAction();
   const [tab, setTab] = useState<Tab>('avatar');
   const [confirm, setConfirm] = useState<{ id: string; name: string; cost: number; kind: 'item' | 'bg' | 'reward'; preview?: React.ReactNode } | null>(null);
   const [justBought, setJustBought] = useState<Item | null>(null);
   const [filter, setFilter] = useState<string>('all');
+  const [asking, setAsking] = useState<{ title: string; note: string; cost: number; photo: string | null } | null>(null);
   const { balance, pending } = points(ledger);
   const progress: Progress = useMemo(() => ({
     tasks: assignments.filter((a) => a.done).length,
     bestStreak: streaks(assignments).best,
     hours: totalSeconds(sessions) / 3600,
-  }), [assignments, sessions]);
+    chores: choresDone(ledger),
+  }), [assignments, sessions, ledger]);
   const avatar = withDefaults(kid.avatar);
-  const goal = kid.theme.goalItem;
-
-  const setGoal = (id: string | undefined) =>
-    run(async () => {
-      const theme = { ...kid.theme, goalItem: goal === id ? undefined : id };
-      await api.saveLook(kid.id, null, theme);
-      setKid({ ...kid, theme });
-    }, goal === id ? 'Goal removed' : 'Saving goal set! ⭐');
+  const wishlist = getWishlist(kid.theme);
+  const isWish = (id: string) => wishlist.includes(id);
+  const saveWishes = async (list: string[]) => {
+    const theme = withWishlist(kid.theme, list);
+    await api.saveLook(kid.id, null, theme);
+    setKid({ ...kid, theme });
+  };
+  const toggleWish = (id: string) => {
+    if (isWish(id)) return run(() => saveWishes(wishlist.filter((x) => x !== id)), 'Removed from wish list');
+    if (wishlist.length >= WISH_MAX) return run(async () => { throw new Error(`Your wish list is full (${WISH_MAX}). Remove one first.`); });
+    return run(() => saveWishes([...wishlist, id]), 'Added to your wish list 💖');
+  };
+  const moveWish = (id: string, dir: -1 | 1) => {
+    const i = wishlist.indexOf(id); const j = i + dir;
+    if (i < 0 || j < 0 || j >= wishlist.length) return;
+    const next = [...wishlist]; [next[i], next[j]] = [next[j], next[i]];
+    run(() => saveWishes(next));
+  };
+  const heart = (id: string, cls = '') => (
+    <button className={`goal-btn ${cls} ${isWish(id) ? 'on' : ''}`} onClick={() => toggleWish(id)} title={isWish(id) ? 'Remove from wish list' : 'Add to wish list'} aria-label="Wish list">
+      {isWish(id) ? '❤️' : '🤍'}
+    </button>
+  );
 
   const buy = () => {
     if (!confirm) return;
@@ -62,11 +65,8 @@ export function Shop() {
       else await api.buyItem(kid.id, c.id, c.cost);
       sounds.coin();
       burst(0.5, 0.5);
-      if (goal === (c.kind === 'reward' ? `reward:${c.id}` : c.id)) {
-        const theme = { ...kid.theme, goalItem: undefined };
-        await api.saveLook(kid.id, null, theme);
-        setKid({ ...kid, theme });
-      }
+      const wid = c.kind === 'reward' ? `reward:${c.id}` : c.id;
+      if (isWish(wid)) await saveWishes(wishlist.filter((x) => x !== wid));
       await reload(['ledger', 'owned', 'redemptions']);
       setConfirm(null);
       if (c.kind === 'item') setJustBought(itemById(c.id) || null);
@@ -99,7 +99,7 @@ export function Shop() {
   const itemCard = (it: Item) => {
     const have = owned.has(it.id);
     const can = balance >= it.price;
-    const isGoal = goal === it.id;
+    const isGoal = isWish(it.id);
     const preview = <Avatar config={{ ...avatar, [SLOT_FIELD[it.slot]]: it.value }} size={it.slot === 'pet' || it.slot === 'shoes' || it.slot === 'bottom' || it.slot === 'back' ? 92 : 92} headOnly={['hat', 'glasses', 'earrings', 'hair', 'eyes', 'mouth', 'brows'].includes(it.slot)} />;
     if (it.unlock) {
       const ok = meetsUnlock(it.unlock, progress);
@@ -113,9 +113,7 @@ export function Shop() {
     }
     return (
       <div key={it.id} className={`shop-card ${have ? 'owned' : ''} ${isGoal ? 'is-goal' : ''}`}>
-        {!have && (
-          <button className={`goal-btn ${isGoal ? 'on' : ''}`} onClick={() => setGoal(it.id)} title="Save up for this">{isGoal ? '★' : '☆'}</button>
-        )}
+        {!have && heart(it.id)}
         <div className="shop-preview">{preview}</div>
         <div className="shop-name">{it.name}</div>
         {have ? (
@@ -141,6 +139,8 @@ export function Shop() {
         <button className={tab === 'avatar' ? 'on' : ''} onClick={() => setTab('avatar')}>🧑‍🎤 Avatar stuff</button>
         <button className={tab === 'backgrounds' ? 'on' : ''} onClick={() => setTab('backgrounds')}>🖼️ Backgrounds</button>
         <button className={tab === 'prizes' ? 'on' : ''} onClick={() => setTab('prizes')}>🎁 Real prizes</button>
+        <button className={tab === 'wishes' ? 'on' : ''} onClick={() => setTab('wishes')}>💖 Wish list{wishlist.length ? ` (${wishlist.length})` : ''}</button>
+        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>🧾 My stuff</button>
       </div>
 
       {tab === 'avatar' && (
@@ -168,10 +168,10 @@ export function Shop() {
             const id = bgItemId(b.id);
             const have = owned.has(id);
             const can = balance >= b.price;
-            const isGoal = goal === id;
+            const isGoal = isWish(id);
             return (
               <div key={b.id} className={`shop-card ${have ? 'owned' : ''} ${isGoal ? 'is-goal' : ''}`}>
-                {!have && <button className={`goal-btn ${isGoal ? 'on' : ''}`} onClick={() => setGoal(id)}>{isGoal ? '★' : '☆'}</button>}
+                {!have && heart(id)}
                 <div className="shop-preview bg-swatch" style={{ background: b.css }} />
                 <div className="shop-name">{b.name}</div>
                 {have ? <span className="owned-tag">✓ Yours</span> : (
@@ -197,16 +197,16 @@ export function Shop() {
             {rewards.map((r) => {
               const can = balance >= r.cost;
               const gid = `reward:${r.id}`;
-              const isGoal = goal === gid;
+              const isGoal = isWish(gid);
               return (
                 <div key={r.id} className={`prize card ${isGoal ? 'is-goal' : ''}`}>
-                  <span className="prize-emoji">{r.emoji}</span>
+                  {r.photo_path ? <Photo path={r.photo_path} size={52} alt={r.title} /> : <span className="prize-emoji">{r.emoji}</span>}
                   <div className="prize-main">
                     <b>{r.title}</b>
                     <ProgressBar value={balance / r.cost} color="var(--gold)" />
                     <small className="muted">{can ? 'You can get this!' : `${r.cost - balance} more stars to go`}</small>
                   </div>
-                  <button className={`goal-btn static ${isGoal ? 'on' : ''}`} onClick={() => setGoal(gid)} title="Save up for this">{isGoal ? '★' : '☆'}</button>
+                  {heart(gid, 'static')}
                   <button className={`btn ${can ? 'btn-gold' : ''}`} disabled={!can}
                     onClick={() => setConfirm({ id: r.id, name: r.title, cost: r.cost, kind: 'reward', preview: <span className="prize-emoji big">{r.emoji}</span> })}>
                     ★ {r.cost}
@@ -215,14 +215,22 @@ export function Shop() {
               );
             })}
           </div>
-          {redemptions.length > 0 && (
+          <div className="card ask-card">
+            <h3>💡 Got an idea for a prize?</h3>
+            <p className="muted small">Ask a grown-up to add it. Suggest a star price, and they'll decide.</p>
+            <button className="btn btn-primary" onClick={() => setAsking({ title: '', note: '', cost: 100, photo: null })}>Ask for a new prize</button>
+          </div>
+          {prizeRequests.length > 0 && (
             <>
-              <h2 className="group-title">My prizes</h2>
+              <h2 className="group-title">My prize ideas</h2>
               <ul className="log">
-                {redemptions.map((d) => (
-                  <li key={d.id}>
-                    <span>{d.emoji} {d.title}</span>
-                    <span className={`tag tag-${d.status}`}>{d.status === 'requested' ? 'Waiting for grown-up' : d.status === 'approved' ? 'Got it! ✓' : 'Not this time (stars returned)'}</span>
+                {prizeRequests.map((r) => (
+                  <li key={r.id}>
+                    <span>💡 {r.title} <span className="muted small">(asked ★{r.suggested_cost})</span></span>
+                    <span className={`tag tag-${r.status === 'pending' ? 'requested' : r.status === 'approved' ? 'approved' : 'denied'}`}>
+                      {r.status === 'pending' ? 'Waiting for a grown-up' : r.status === 'approved' ? `Added for ★${r.final_cost}${names[r.decided_by || ''] ? ` by ${names[r.decided_by || '']}` : ''}!` : 'Not this time'}
+                    </span>
+                    {r.parent_note && <span className="hist-note">💬 {r.parent_note}</span>}
                   </li>
                 ))}
               </ul>
@@ -230,6 +238,70 @@ export function Shop() {
           )}
         </>
       )}
+
+      {tab === 'wishes' && (() => {
+        const ws = resolveWishes(kid.theme, rewards, owned);
+        return (
+          <>
+            <p className="muted">Tap 🤍 on anything in the shop to add it (up to {WISH_MAX}). Your top wish shows on your home screen.</p>
+            {!ws.length && <Empty emoji="💖" title="Your wish list is empty"><p>Find something you love in the shop and tap the heart!</p></Empty>}
+            {ws.map((w, i) => {
+              const can = balance >= w.cost;
+              return (
+                <div key={w.id} className={`wish card ${i === 0 ? 'top' : ''}`}>
+                  <div className="wish-rank">{i === 0 ? '⭐' : i + 1}</div>
+                  {w.photo ? <Photo path={w.photo} size={48} alt={w.name} /> : <span className="prize-emoji">{w.emoji}</span>}
+                  <div className="prize-main">
+                    <div className="row-between"><b>{w.name}</b><span className="muted small">{Math.min(balance, w.cost)}/{w.cost} ★</span></div>
+                    <ProgressBar value={w.cost ? balance / w.cost : 1} color="var(--gold)" />
+                    <small className={can ? 'ok-text' : 'muted'}>{can ? 'You have enough! 🎉' : `${w.cost - balance} more stars to go`}</small>
+                  </div>
+                  <div className="wish-actions">
+                    <button className="btn btn-small btn-ghost" disabled={i === 0} onClick={() => moveWish(w.id, -1)} aria-label="Move up">▲</button>
+                    <button className="btn btn-small btn-ghost" disabled={i === ws.length - 1} onClick={() => moveWish(w.id, 1)} aria-label="Move down">▼</button>
+                  </div>
+                  {can ? (
+                    <button className="btn btn-gold btn-small" onClick={() => setConfirm({
+                      id: w.kind === 'reward' ? w.id.slice(7) : w.id, name: w.name, cost: w.cost, kind: w.kind,
+                      preview: w.kind === 'item' ? <Avatar config={{ ...avatar, [SLOT_FIELD[itemById(w.id)!.slot]]: itemById(w.id)!.value }} size={110} /> : <span className="prize-emoji big">{w.emoji}</span>,
+                    })}>Get it</button>
+                  ) : (
+                    <button className="btn btn-small btn-ghost" onClick={() => toggleWish(w.id)} aria-label="Remove">✕</button>
+                  )}
+                </div>
+              );
+            })}
+          </>
+        );
+      })()}
+
+      {tab === 'mine' && <PurchaseHistory ledger={ledger} redemptions={redemptions} names={names} />}
+
+      <Sheet open={!!asking} onClose={() => setAsking(null)} title="💡 Ask for a new prize">
+        {asking && (
+          <form className="form" onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              await api.requestPrize(kid.id, { title: asking.title.trim(), note: asking.note.trim(), suggested_cost: Math.max(0, Math.round(asking.cost) || 0), photo_path: asking.photo });
+              await reload(['prizeRequests']);
+              setAsking(null);
+            }, 'Sent to a grown-up! 🤞');
+          }}>
+            <label className="field"><span>What prize?</span><input value={asking.title} onChange={(e) => setAsking({ ...asking, title: e.target.value })} placeholder="e.g. Trip to the trampoline park" maxLength={60} autoFocus /></label>
+            <label className="field"><span>Why do you want it? <em className="muted">(optional)</em></span><input value={asking.note} onChange={(e) => setAsking({ ...asking, note: e.target.value })} maxLength={140} /></label>
+            <label className="field"><span>How many stars should it cost?</span>
+              <input type="number" min={0} value={asking.cost} onChange={(e) => setAsking({ ...asking, cost: +e.target.value })} />
+            </label>
+            <div className="field"><span>Photo <em className="muted">(optional)</em></span>
+              <PhotoInput folder={kid.id} value={asking.photo} onChange={(photo) => setAsking({ ...asking, photo })} label="📷 Add a picture" />
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn" onClick={() => setAsking(null)}>Cancel</button>
+              <button className="btn btn-primary" disabled={busy || !asking.title.trim()}>Send</button>
+            </div>
+          </form>
+        )}
+      </Sheet>
 
       <Sheet open={!!confirm} onClose={() => setConfirm(null)} title="Get this?">
         {confirm && (

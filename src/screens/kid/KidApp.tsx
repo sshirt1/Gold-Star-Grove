@@ -4,6 +4,7 @@ import { TimerProvider, useTimer } from './Timer';
 import { CelebrateProvider, useCelebrate } from './Celebrate';
 import { Today } from './Today';
 import { Subjects } from './Subjects';
+import { Chores } from './Chores';
 import { AvatarStudio } from './AvatarStudio';
 import { Shop } from './Shop';
 import { KidSettings } from './KidSettings';
@@ -13,14 +14,14 @@ import { StatsView } from '../../components/StatsView';
 import { Sheet, StarCount, useAction, useToast } from '../../components/ui';
 import { Avatar } from '../../avatar/Avatar';
 import * as api from '../../lib/api';
-import { ITEMS, meetsUnlock } from '../../avatar/catalog';
-import { points, sessionSeconds, streaks, totalSeconds } from '../../lib/stats';
+import { ITEMS, meetsUnlock, SLOT_FIELD } from '../../avatar/catalog';
+import { choresDone, points, sessionSeconds, streaks, totalSeconds } from '../../lib/stats';
 import { bgById, ACCENTS } from '../../lib/themes';
 import { fmtClock } from '../../lib/dates';
 import { bigCelebration, setSoundEnabled, sounds } from '../../lib/fx';
 import type { Kid } from '../../lib/types';
 
-type Tab = 'today' | 'subjects' | 'avatar' | 'shop' | 'stats' | 'settings';
+type Tab = 'today' | 'subjects' | 'chores' | 'avatar' | 'shop' | 'stats' | 'settings';
 
 export function KidApp({ kid, mode, exit }: { kid: Kid; mode: 'family' | 'own'; exit: () => void }) {
   return (
@@ -50,7 +51,7 @@ function useBackground() {
 
 function KidShell() {
   const data = useKid();
-  const { kid, assignments, subjects, sessions, ledger, loading, error, reload } = data;
+  const { kid, assignments, subjects, sessions, ledger, chores, completions, loading, error, reload } = data;
   const { active, now, pause } = useTimer();
   const toast = useToast();
   const { run, busy } = useAction();
@@ -73,7 +74,10 @@ function KidShell() {
   // Milestone unlocks: hand out items as soon as their goal is reached.
   useEffect(() => {
     if (loading || granting.current) return;
-    const progress = { tasks: assignments.filter((a) => a.done).length, bestStreak: streaks(assignments).best, hours: totalSeconds(sessions) / 3600 };
+    const progress = {
+      tasks: assignments.filter((a) => a.done).length, bestStreak: streaks(assignments).best, hours: totalSeconds(sessions) / 3600,
+      chores: choresDone(ledger),
+    };
     const newly = ITEMS.filter((i) => i.unlock && !data.owned.has(i.id) && meetsUnlock(i.unlock, progress)).map((i) => i.id);
     if (!newly.length) return;
     granting.current = true;
@@ -82,7 +86,7 @@ function KidShell() {
       .then(() => setUnlocked(newly))
       .catch(() => {})
       .finally(() => { granting.current = false; });
-  }, [loading, assignments, sessions, data.owned, kid.id, reload]);
+  }, [loading, assignments, sessions, ledger, data.owned, kid.id, reload]);
 
   const openA = useMemo(() => assignments.find((a) => a.id === openId) || null, [assignments, openId]);
   const activeA = active ? assignments.find((a) => a.id === active.assignment_id) : null;
@@ -90,8 +94,8 @@ function KidShell() {
   const accent = kid.theme.accent || ACCENTS[0];
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: 'today', label: 'Today', icon: '🏠' },
-    { id: 'subjects', label: 'Subjects', icon: '📚' },
+    { id: 'today', label: 'Homework', icon: '📚' },
+    { id: 'chores', label: 'Chores', icon: '🧹' },
     { id: 'avatar', label: 'Avatar', icon: '🧑‍🎤' },
     { id: 'shop', label: 'Shop', icon: '🛍️' },
     { id: 'stats', label: 'Progress', icon: '📊' },
@@ -136,14 +140,21 @@ function KidShell() {
           <div className="loading"><div className="spinner" />Loading…</div>
         ) : (
           <>
-            {tab === 'today' && <Today onOpen={(a) => setOpenId(a.id)} onAdd={() => setAdding({})} onGoShop={() => setTab('shop')} />}
+            {(tab === 'today' || tab === 'subjects') && (
+              <div className="seg hw-toggle">
+                <button className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>🏠 Today</button>
+                <button className={tab === 'subjects' ? 'on' : ''} onClick={() => setTab('subjects')}>📚 By subject</button>
+              </div>
+            )}
+            {tab === 'today' && <Today onOpen={(a) => setOpenId(a.id)} onAdd={() => setAdding({})} onGoShop={() => setTab('shop')} onGoChores={() => setTab('chores')} />}
             {tab === 'subjects' && <Subjects onOpen={(a) => setOpenId(a.id)} onAdd={(sid) => setAdding({ subjectId: sid })} />}
+            {tab === 'chores' && <Chores />}
             {tab === 'avatar' && <AvatarStudio />}
             {tab === 'shop' && <Shop />}
             {tab === 'stats' && (
               <div className="screen">
                 <h1 className="screen-title">My progress</h1>
-                <StatsView assignments={assignments} sessions={sessions} subjects={subjects} ledger={ledger} />
+                <StatsView assignments={assignments} sessions={sessions} subjects={subjects} ledger={ledger} chores={chores} completions={completions} />
               </div>
             )}
             {tab === 'settings' && <KidSettings onGoShop={() => setTab('shop')} />}
@@ -153,7 +164,7 @@ function KidShell() {
 
       <nav className="tabbar">
         {tabs.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }}>
+          <button key={t.id} className={tab === t.id || (t.id === 'today' && tab === 'subjects') ? 'on' : ''} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }}>
             <span className="tab-icon">{t.icon}</span>
             <span className="tab-label">{t.label}</span>
           </button>
@@ -186,7 +197,7 @@ function KidShell() {
               const it = ITEMS.find((i) => i.id === id)!;
               return (
                 <div key={id} className="unlock-item">
-                  <Avatar config={{ ...kid.avatar, [it.slot]: it.value }} size={90} headOnly={['hat', 'glasses', 'eyes', 'hair'].includes(it.slot)} />
+                  <Avatar config={{ ...kid.avatar, [SLOT_FIELD[it.slot]]: it.value }} size={90} headOnly={['hat', 'glasses', 'eyes', 'hair', 'mouth', 'brows', 'earrings'].includes(it.slot)} />
                   <b>{it.name}</b>
                 </div>
               );

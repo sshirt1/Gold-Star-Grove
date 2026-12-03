@@ -6,7 +6,9 @@ import { addDays, daysBetween, todayStr } from '../../lib/dates';
 import { points, streaks } from '../../lib/stats';
 import { Empty, ProgressBar, Ring, StarCount } from '../../components/ui';
 import type { Assignment } from '../../lib/types';
-import { goalInfo } from './Shop';
+import { resolveWishes } from '../../lib/wish';
+import { choresForToday, completionFor } from '../../lib/chores';
+import { Photo } from '../../components/photos';
 
 function greeting() {
   const h = new Date().getHours();
@@ -15,8 +17,8 @@ function greeting() {
   return 'Good evening';
 }
 
-export function Today({ onOpen, onAdd, onGoShop }: { onOpen: (a: Assignment) => void; onAdd: () => void; onGoShop: () => void }) {
-  const { kid, assignments, subjects, ledger, rewards } = useKid();
+export function Today({ onOpen, onAdd, onGoShop, onGoChores }: { onOpen: (a: Assignment) => void; onAdd: () => void; onGoShop: () => void; onGoChores: () => void }) {
+  const { kid, assignments, subjects, ledger, rewards, owned, chores, completions } = useKid();
   const [showDone, setShowDone] = useState(false);
   const today = todayStr();
   const subj = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
@@ -39,7 +41,10 @@ export function Today({ onOpen, onAdd, onGoShop }: { onOpen: (a: Assignment) => 
   const doneToday = assignments.filter((a) => a.done && a.completed_on === today).length;
   const leftToday = open.filter((a) => a.due_date <= today).length;
   const totalToday = doneToday + leftToday;
-  const goal = goalInfo(kid.theme.goalItem, rewards);
+  const wishes = resolveWishes(kid.theme, rewards, owned);
+  const goal = wishes[0];
+  const { daily: choresToday } = choresForToday(chores, completions, today);
+  const choresDoneToday = choresToday.filter((c) => completionFor(c, completions, today)).length;
 
   return (
     <div className="screen">
@@ -61,11 +66,22 @@ export function Today({ onOpen, onAdd, onGoShop }: { onOpen: (a: Assignment) => 
 
       {goal && (
         <button className="goal card" onClick={onGoShop}>
-          <span className="goal-emoji">{goal.emoji}</span>
+          {goal.photo ? <Photo path={goal.photo} size={44} alt={goal.name} /> : <span className="goal-emoji">{goal.emoji}</span>}
           <div className="goal-main">
-            <div className="row-between"><b>Saving for: {goal.name}</b><span className="muted">{Math.min(balance, goal.cost)}/{goal.cost} ★</span></div>
+            <div className="row-between"><b>💖 Top wish: {goal.name}</b><span className="muted">{Math.min(balance, goal.cost)}/{goal.cost} ★</span></div>
             <ProgressBar value={goal.cost ? balance / goal.cost : 1} color="var(--gold)" />
             {balance >= goal.cost && <small className="ok-text">You have enough stars! Tap to get it 🎉</small>}
+          </div>
+        </button>
+      )}
+
+      {choresToday.length > 0 && (
+        <button className="chores-mini card" onClick={onGoChores}>
+          <span className="goal-emoji">🧹</span>
+          <div className="goal-main">
+            <div className="row-between"><b>Today's chores</b><span className="muted">{choresDoneToday}/{choresToday.length}</span></div>
+            <ProgressBar value={choresDoneToday / choresToday.length} color="#3fae5a" />
+            <small className="muted">{choresDoneToday === choresToday.length ? 'All done! 🌟' : choresToday.filter((c) => !completionFor(c, completions, today)).slice(0, 3).map((c) => `${c.icon} ${c.title}`).join(' · ')}</small>
           </div>
         </button>
       )}

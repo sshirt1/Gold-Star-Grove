@@ -11,6 +11,7 @@ import { Sheet, useAction, Ring } from '../../components/ui';
 import { AssignmentForm } from '../../components/AssignmentForm';
 import { SizeStars } from './AssignmentCard';
 import { sounds } from '../../lib/fx';
+import { PhotoInput } from '../../components/photos';
 
 const toLocalInput = (iso: string) => {
   const d = new Date(iso);
@@ -141,6 +142,12 @@ export function AssignmentDetail({ a, onClose }: { a: Assignment; onClose: () =>
       </div>
 
       {/* Done button */}
+      <div className="section">
+        <h3>📸 Photo <span className="muted small">(optional — show your work!)</span></h3>
+        <PhotoInput folder={kid.id} value={a.photo_path || null} label="📷 Snap a photo of it"
+          onChange={(path) => run(async () => { await api.setAssignmentPhoto(a.id, path); await reload(['assignments']); }, path ? 'Photo added 📸' : undefined)} />
+      </div>
+
       <div className="section center">
         {a.done ? (
           <button className="btn" onClick={() => run(async () => { await uncomplete(a); onClose(); })}>↩️ Not done yet</button>
