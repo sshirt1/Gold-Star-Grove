@@ -10,6 +10,9 @@ import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
 
+/** Join messages show once per app session, not every time Parent mode reopens. */
+const shownNotices = new Set<string>();
+
 type Tab = 'approvals' | 'activity' | 'kids' | 'prizes' | 'account';
 
 export function ParentApp({
@@ -41,7 +44,7 @@ export function ParentApp({
 
   useEffect(() => { run(load); }, [load, run]);
   useEffect(() => { if (!loading && kids.length === 0) setTab('kids'); }, [loading, kids.length]);
-  useEffect(() => { if (notice) toast(notice); }, [notice, toast]);
+  useEffect(() => { if (notice && !shownNotices.has(notice)) { shownNotices.add(notice); toast(notice); } }, [notice, toast]);
 
   const kidById = useMemo(() => new Map(kids.map((k) => [k.id, k])), [kids]);
   const approvalCount = pending.length + requests.length + prizeReqs.length;

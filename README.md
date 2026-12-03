@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. It's safe to run again later.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests). Both are safe to run again later, and v2.sql only adds things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -48,3 +48,15 @@ npm run dev
 - Supabase: Postgres with row-level security, email/password auth and private storage for background photos
 - Points, purchases and approvals run inside the database (`supabase/schema.sql`), so they can't be faked from the browser
 - The avatar art is hand-built SVG in `src/avatar/Avatar.tsx`; the item list and prices are in `src/avatar/catalog.ts`
+
+## Version 2
+
+- **Chores** tab with daily, certain-days, weekly and one-time chores, streaks, and optional photo proof
+- **Second parent**: Account → Invite another parent (code or email); every approval shows who did it
+- **Approvals**: change the stars or add a note before approving; adjust stars on a task afterwards from the kid's History tab
+- **Wish list** (up to 5) with progress bars; the top wish shows on the kid's home screen
+- **Purchase history** for kids and parents, **activity feed** for parents
+- **Prize ideas** from kids with a suggested price; **photos** of real prizes
+- Twice as many avatar items, 29 backgrounds, and 184 emoji for subjects and chores
+
+Rollback: the V1 code is the commit tagged `v1`. Redeploying it works with the V2 database too.
