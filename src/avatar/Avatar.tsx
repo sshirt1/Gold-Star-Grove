@@ -1,45 +1,16 @@
 import { useId, type ReactNode } from 'react';
 import { withDefaults, type AvatarConfig } from './types';
+import { shade, INK, GOLD, GOLD_D, Pair, star, heart, TORSO, Sleeves } from './kit';
+import * as X from './extras';
 
-/** Lighten (amt > 0) or darken (amt < 0) a hex color. */
-export function shade(hex: string, amt: number) {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  const t = amt < 0 ? 0 : 255, p = Math.abs(amt);
-  r = Math.round((t - r) * p + r); g = Math.round((t - g) * p + g); b = Math.round((t - b) * p + b);
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
-}
+export { shade };
 
-const INK = '#2d2140';
-const GOLD = '#f5b700';
-const GOLD_D = '#c98a00';
-
-/** Draw something on the left side and mirror it to the right. */
-const Pair = ({ children }: { children: ReactNode }) => (
-  <>
-    {children}
-    <g transform="translate(200 0) scale(-1 1)">{children}</g>
-  </>
-);
-
-const star = (cx: number, cy: number, r: number, inner = 0.45) => {
-  const pts: string[] = [];
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 === 0 ? r : r * inner;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    pts.push(`${(cx + rad * Math.cos(a)).toFixed(1)},${(cy + rad * Math.sin(a)).toFixed(1)}`);
-  }
-  return pts.join(' ');
-};
-
-const heart = (cx: number, cy: number, s: number) =>
-  `M${cx} ${cy + s * 0.9} C${cx - s * 1.4} ${cy} ${cx - s * 0.9} ${cy - s} ${cx} ${cy - s * 0.35} C${cx + s * 0.9} ${cy - s} ${cx + s * 1.4} ${cy} ${cx} ${cy + s * 0.9} Z`;
 
 // ---------------------------------------------------------------------------
 // Back items (behind everything)
 // ---------------------------------------------------------------------------
 function BackItem({ type, color }: { type: string; color: string }) {
+  if (X.backItems[type]) return <>{X.backItems[type](color)}</>;
   const d = shade(color, -0.25);
   switch (type) {
     case 'cape':
@@ -109,6 +80,7 @@ function BackItemFront({ type, color }: { type: string; color: string }) {
 // Hair (split into a back part, drawn behind the head, and a front part)
 // ---------------------------------------------------------------------------
 function HairBack({ type, color }: { type: string; color: string }) {
+  if (X.hairFront[type]) return X.hairBack[type] ? <>{X.hairBack[type](color)}</> : null;
   const d = shade(color, -0.2);
   const p = { fill: color, stroke: d, strokeWidth: 2 } as const;
   switch (type) {
@@ -164,6 +136,7 @@ function HairBack({ type, color }: { type: string; color: string }) {
 }
 
 function HairFront({ type, color }: { type: string; color: string }) {
+  if (X.hairFront[type]) return <>{X.hairFront[type](color)}</>;
   const d = shade(color, -0.2);
   const p = { fill: color, stroke: d, strokeWidth: 2, strokeLinejoin: 'round' as const };
   const smooth = 'M58 84 C54 40 80 30 100 30 C124 30 148 40 142 84 C136 62 120 52 100 52 C80 52 64 62 58 84 Z';
@@ -211,9 +184,9 @@ function HairFront({ type, color }: { type: string; color: string }) {
 // ---------------------------------------------------------------------------
 // Clothing
 // ---------------------------------------------------------------------------
-const TORSO = 'M70 134 Q100 122 130 134 L134 196 Q100 202 66 196 Z';
 
-function Bottom({ type, color }: { type: string; color: string }) {
+function Bottom({ type, color, clipId = 'b' }: { type: string; color: string; clipId?: string }) {
+  if (X.bottoms[type]) return <>{X.bottoms[type](color, clipId)}</>;
   const d = shade(color, -0.22);
   const p = { fill: color, stroke: d, strokeWidth: 2, strokeLinejoin: 'round' as const };
   switch (type) {
@@ -257,25 +230,9 @@ function Bottom({ type, color }: { type: string; color: string }) {
   }
 }
 
-function Sleeves({ kind, color }: { kind: 'none' | 'short' | 'long' | 'puff'; color: string }) {
-  const d = shade(color, -0.22);
-  if (kind === 'none') return null;
-  if (kind === 'puff')
-    return (
-      <Pair>
-        <circle cx={70} cy={142} r={13} fill={color} stroke={d} strokeWidth={2} />
-      </Pair>
-    );
-  const end = kind === 'short' ? [66, 158] : [59, 180];
-  return (
-    <Pair>
-      <path d={`M73 138 L${end[0]} ${end[1]}`} stroke={d} strokeWidth={17} strokeLinecap="round" />
-      <path d={`M73 138 L${end[0]} ${end[1]}`} stroke={color} strokeWidth={13} strokeLinecap="round" />
-    </Pair>
-  );
-}
 
 function Top({ type, color, skin, clipId }: { type: string; color: string; skin: string; clipId: string }) {
+  if (X.tops[type]) return <>{X.tops[type](color, skin, clipId)}</>;
   const d = shade(color, -0.22);
   const light = shade(color, 0.35);
   const torso = <path d={TORSO} fill={color} stroke={d} strokeWidth={2} strokeLinejoin="round" />;
@@ -410,6 +367,7 @@ function Top({ type, color, skin, clipId }: { type: string; color: string; skin:
 }
 
 function Shoe({ type, color }: { type: string; color: string }) {
+  if (X.shoes[type]) return <>{X.shoes[type](color)}</>;
   const d = shade(color, -0.25);
   switch (type) {
     case 'boots':
@@ -469,6 +427,7 @@ function Shoe({ type, color }: { type: string; color: string }) {
 // Face
 // ---------------------------------------------------------------------------
 function Eye({ type, color, side }: { type: string; color: string; side: 'l' | 'r' }) {
+  if (X.eyes[type]) return <>{X.eyes[type](side === 'l' ? 84 : 116, 82, color, side)}</>;
   const cx = side === 'l' ? 84 : 116;
   const cy = 82;
   const open = (
@@ -524,6 +483,7 @@ function Eye({ type, color, side }: { type: string; color: string; side: 'l' | '
 }
 
 function Brows({ type, color }: { type: string; color: string }) {
+  if (X.brows[type]) return <>{X.brows[type](color)}</>;
   if (type === 'none') return null;
   const w = type === 'thick' ? 4.5 : 2.6;
   const lift = type === 'raised' ? -5 : 0;
@@ -536,6 +496,7 @@ function Brows({ type, color }: { type: string; color: string }) {
 }
 
 function Mouth({ type }: { type: string }) {
+  if (X.mouths[type]) return <>{X.mouths[type]()}</>;
   switch (type) {
     case 'grin':
       return (
@@ -569,7 +530,8 @@ function Mouth({ type }: { type: string }) {
 // ---------------------------------------------------------------------------
 // Accessories
 // ---------------------------------------------------------------------------
-function Glasses({ type }: { type: string }) {
+function Glasses({ type, clipId = 'g' }: { type: string; clipId?: string }) {
+  if (X.glasses[type]) return <>{X.glasses[type](clipId)}</>;
   const s = { stroke: INK, strokeWidth: 2.5, fill: 'rgba(255,255,255,0.15)' };
   switch (type) {
     case 'round':
@@ -614,6 +576,7 @@ function Glasses({ type }: { type: string }) {
 }
 
 function Earrings({ type }: { type: string }) {
+  if (X.earrings[type]) return <Pair>{X.earrings[type]()}</Pair>;
   let el: ReactNode = null;
   switch (type) {
     case 'studs': el = <circle cx={60} cy={94} r={2.8} fill={GOLD} stroke={GOLD_D} />; break;
@@ -627,6 +590,7 @@ function Earrings({ type }: { type: string }) {
 }
 
 function Necklace({ type }: { type: string }) {
+  if (X.necklaces[type]) return <>{X.necklaces[type]()}</>;
   switch (type) {
     case 'chain':
       return <path d="M86 128 Q100 146 114 128" stroke={GOLD} strokeWidth={2.2} fill="none" />;
@@ -680,6 +644,7 @@ function Necklace({ type }: { type: string }) {
 }
 
 function Bracelet({ type }: { type: string }) {
+  if (X.bracelets[type]) return <>{X.bracelets[type]()}</>;
   switch (type) {
     case 'gold':
       return <ellipse cx={59} cy={180} rx={8} ry={3.5} fill="none" stroke={GOLD} strokeWidth={3} />;
@@ -713,6 +678,7 @@ function Bracelet({ type }: { type: string }) {
 }
 
 function Hat({ type, color }: { type: string; color: string }) {
+  if (X.hats[type]) return <>{X.hats[type](color)}</>;
   const d = shade(color, -0.22);
   switch (type) {
     case 'cap':
@@ -833,6 +799,7 @@ function Hat({ type, color }: { type: string; color: string }) {
 // Pets (sit at the avatar's feet, on the right)
 // ---------------------------------------------------------------------------
 function Pet({ type }: { type: string }) {
+  if (X.pets[type]) return <>{X.pets[type]()}</>;
   if (type === 'none') return null;
   const cx = 168, hy = 220, by = 244;
   const looks: Record<string, { c: string; d: string; belly?: string }> = {
@@ -934,7 +901,7 @@ export function Avatar({
           <path d="M114 196 V242" stroke={skinD} strokeWidth={17} strokeLinecap="round" />
           <path d="M86 196 V242" stroke={c.skin} strokeWidth={13} strokeLinecap="round" />
           <path d="M114 196 V242" stroke={c.skin} strokeWidth={13} strokeLinecap="round" />
-          {!isDress || c.top === 'dress' ? <Bottom type={c.bottom} color={c.bottomColor} /> : null}
+          {!isDress || c.top === 'dress' ? <Bottom type={c.bottom} color={c.bottomColor} clipId={`bclip${uid}`} /> : null}
           <Shoe type={c.shoes} color={c.shoesColor} />
           <g transform="translate(200 0) scale(-1 1)"><Shoe type={c.shoes} color={c.shoesColor} /></g>
           {/* arms */}
@@ -973,7 +940,7 @@ export function Avatar({
       <path d="M98 92 Q100 95 102 92" stroke={skinD} strokeWidth={2} fill="none" strokeLinecap="round" />
       <Mouth type={c.mouth} />
       <HairFront type={c.hair} color={c.hairColor} />
-      <Glasses type={c.glasses} />
+      <Glasses type={c.glasses} clipId={`gclip${uid}`} />
       <Hat type={c.hat} color={c.hatColor} />
       {!headOnly && <Pet type={c.pet} />}
     </svg>
