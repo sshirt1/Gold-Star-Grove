@@ -114,7 +114,7 @@ function LessonView({ level, topic, onBack, onQuiz }: { level: Level; topic: Top
   const ex = examples[examples.length - 1];
   const lines = useMemo(() => [
     ...(ex.steps || []).map((s) => (s.label.endsWith('= ?') ? s.label.replace(/= \?$/, `= ${s.answer}`) : /[=…]$/.test(s.label) ? `${s.label} ${s.answer}` : `${s.label} → ${s.answer}`)),
-    ...ex.solution,
+    ...(ex.steps?.length ? ex.solution.slice(-1) : ex.solution),
     ...(ex.choices ? [`Answer: ${ex.answer}`] : []),
   ], [ex]);
   const done = shown >= lines.length;

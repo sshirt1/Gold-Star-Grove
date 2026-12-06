@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests). Both are safe to run again later, and v2.sql only adds things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) and then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice). All three are safe to run again later; v2.sql and v3.sql only add things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -60,3 +60,19 @@ npm run dev
 - Twice as many avatar items, 29 backgrounds, and 184 emoji for subjects and chores
 
 Rollback: the V1 code is commit `3f33a55`. Redeploying it works with the V2 database too.
+
+## Version 3
+
+- **Two wallets:** every task earns the same amount of ⭐ Stars (avatar items & backgrounds) and 💵 Prize Bucks (real prizes), so kids never have to choose. Parents can switch back to one shared wallet in Account → Wallets.
+- **Prize photos:** up to 3 photos per prize, big swipeable cards in the shop, and photos can be added when accepting a kid's prize idea.
+- **Metallic colors pack** (★75): gold, silver, bronze and rose gold for hair, clothes, shoes, hats and wings.
+- **🧮 Practice tab:** math practice for the grade level a parent picks (Kids → Settings → Math practice level).
+  - *5th grade honors* (Common Core grade 5–6 decimals): place value, powers of 10, rounding, comparing, add & subtract, multiply, divide, word problems.
+  - *Kindergarten*: adding and take-away within 10 with picture counters, shapes (flat and solid), big number buttons and 🔊 read-aloud.
+  - Each topic has a mini-lesson (the trick + worked examples revealed step by step) and quizzes with new numbers every time.
+  - A miss gives a hint aimed at the likely mistake; a second miss gives step boxes to fill in; then the solution. A scratch pad is saved for parents to see.
+  - Stars: 1 per right answer (first or second try) + 5 for passing (80%), up to 3 star quizzes per topic per day. Medals: 🥉 first pass +10, 🥈 three passes +15 (unlocks the Challenge quiz), 🥇 100% on a challenge +25. All need parent approval.
+  - Parents can review every quiz question by question in Kids → Practice.
+- **Progress** moved to a toggle on the Homework screen.
+
+Rollback: the V2 code is commit `9e70f4a`. Redeploying it works with the V3 database too (it shows one balance).
