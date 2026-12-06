@@ -576,3 +576,26 @@ input[type='checkbox'] { width: auto; }
   .wish .prize-emoji { display: none; }
   .repeat-grid { grid-template-columns: 1fr 1fr; }
 }
+
+/* ===================== Version 3 ===================== */
+.wallet { display: inline-flex; align-items: center; gap: 8px; }
+.buckcount { font-weight: 900; display: inline-flex; align-items: center; gap: 2px; color: #17702f; }
+.buck-ico { font-size: .95em; }
+.multi-thumb { position: relative; }
+.multi-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: #e63946; color: #fff; font-size: 11px; font-weight: 900; padding: 0; }
+.multi-main { position: absolute; bottom: 4px; left: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 800; border-radius: 6px; padding: 0 5px; }
+.multi-add { width: 76px; height: 76px; border-radius: 12px; border: 2px dashed var(--accent); background: #f6f3ff; color: var(--accent); font-weight: 800; font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
+.carousel { position: relative; border-radius: 16px; overflow: hidden; background: #f3f0fa; }
+.carousel-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-slide { flex: 0 0 100%; scroll-snap-align: center; aspect-ratio: 4 / 3; border: none; padding: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: zoom-in; }
+.carousel-slide img { width: 100%; height: 100%; object-fit: cover; }
+.carousel-dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+.carousel-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 0 0 2px rgba(0,0,0,.4); }
+.carousel-dots i.on { background: #fff; }
+.prize-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.prize-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; position: relative; }
+.prize-card .goal-btn { top: 16px; right: 16px; }
+.prize-card .prize-noimg { aspect-ratio: 4 / 3; border-radius: 16px; background: linear-gradient(135deg, #fff4c7, #ffe3ee); display: flex; align-items: center; justify-content: center; font-size: 64px; }
+.prize-card.is-goal { box-shadow: 0 0 0 3px #ff8cc6, var(--shadow); }
+.photo-hint { background: #f6f3ff; border-radius: 14px; padding: 10px; }

@@ -27,7 +27,7 @@ export function purchaseName(e: LedgerEntry) {
 
 const by = (names: Record<string, string>, id?: string | null) => (id && names[id] ? names[id] : null);
 
-export function PurchaseHistory({ ledger, redemptions, names }: { ledger: LedgerEntry[]; redemptions: Redemption[]; names: Record<string, string> }) {
+export function PurchaseHistory({ ledger, redemptions, names, two = false }: { ledger: LedgerEntry[]; redemptions: Redemption[]; names: Record<string, string>; two?: boolean }) {
   const buys = ledger.filter((e) => e.kind === 'purchase');
   const rows = [
     ...buys.map((e) => ({ id: e.id, at: e.created_at, icon: e.reason.includes('bg:') ? '🖼️' : '👕', title: purchaseName(e), cost: -e.amount, status: null as null | string })),
@@ -42,7 +42,7 @@ export function PurchaseHistory({ ledger, redemptions, names }: { ledger: Ledger
   if (!rows.length) return <Empty emoji="🛍️" title="Nothing bought yet"><p>Things bought in the shop will show up here.</p></Empty>;
   return (
     <div className="history">
-      <p className="muted small">{rows.length} purchase{rows.length === 1 ? '' : 's'} · ★ {spent} spent</p>
+      <p className="muted small">{rows.length} purchase{rows.length === 1 ? '' : 's'} · {spent} spent</p>
       {rows.map((r) => (
         <div key={r.id} className="hist-row">
           <span className="hist-icon">{r.icon}</span>
@@ -50,7 +50,7 @@ export function PurchaseHistory({ ledger, redemptions, names }: { ledger: Ledger
             <b>{r.title}</b>
             <div className="muted small">{niceDate(dayOf(r.at))}{r.status ? ` · ${r.status}` : ''}</div>
           </div>
-          <b className="minus">−{r.cost} ★</b>
+          <b className="minus">−{r.cost} {two && r.status ? '💵' : '★'}</b>
         </div>
       ))}
     </div>
@@ -85,7 +85,7 @@ export function StarHistory({ ledger, names, limit = 150, onAdjust }: { ledger: 
               <div className="muted small">{niceDate(dayOf(e.created_at))}{status ? ` · ${status}` : ''}</div>
               {e.note && <div className="hist-note">💬 {e.note}</div>}
             </div>
-            <b className={e.amount >= 0 ? 'plus' : 'minus'}>{e.amount >= 0 ? '+' : '−'}{Math.abs(e.amount)} ★</b>
+            <b className={e.amount >= 0 ? 'plus' : 'minus'}>{e.amount >= 0 ? '+' : '−'}{Math.abs(e.amount)} {e.wallet === 'bucks' ? '💵' : '★'}</b>
             {onAdjust && e.status === 'approved' && e.kind === 'earn' && (
               <button className="btn btn-small btn-ghost" onClick={() => onAdjust(e)} title="Adjust stars">✏️</button>
             )}

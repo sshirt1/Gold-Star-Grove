@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as api from '../../lib/api';
-import type { Assignment, Chore, ChoreCompletion, Kid, LedgerEntry, PrizeRequest, Redemption, Reward, Subject, TimeSession } from '../../lib/types';
+import type { Assignment, Chore, ChoreCompletion, Kid, LedgerEntry, PracticeAttempt, PracticeMedal, PrizeRequest, Redemption, Reward, Subject, TimeSession } from '../../lib/types';
 import { ITEMS, isStarter } from '../../avatar/catalog';
 import { BACKGROUNDS, bgItemId } from '../../lib/themes';
 
@@ -18,6 +18,9 @@ export interface KidData {
   prizeRequests: PrizeRequest[];
   /** parent id → display name, for "Approved by Mom" */
   names: Record<string, string>;
+  twoWallets: boolean;
+  practice: PracticeAttempt[];
+  medals: PracticeMedal[];
   loading: boolean;
   error: string | null;
   /** 'family' = kid picked their profile on a parent's device; 'own' = kid logged in themselves */
@@ -27,7 +30,7 @@ export interface KidData {
   exit: () => void;
 }
 
-export type Part = 'kid' | 'subjects' | 'assignments' | 'sessions' | 'ledger' | 'owned' | 'rewards' | 'redemptions' | 'chores' | 'completions' | 'prizeRequests' | 'names';
+export type Part = 'kid' | 'subjects' | 'assignments' | 'sessions' | 'ledger' | 'owned' | 'rewards' | 'redemptions' | 'chores' | 'completions' | 'prizeRequests' | 'names' | 'settings' | 'practice';
 
 const Ctx = createContext<KidData | null>(null);
 export const useKid = () => {
@@ -56,6 +59,9 @@ export function KidProvider({
   const [completions, setCompletions] = useState<ChoreCompletion[]>([]);
   const [prizeRequests, setPrizeRequests] = useState<PrizeRequest[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [twoWallets, setTwoWallets] = useState(true);
+  const [practice, setPractice] = useState<PracticeAttempt[]>([]);
+  const [medals, setMedals] = useState<PracticeMedal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +83,8 @@ export function KidProvider({
           want('completions') && api.listChoreCompletions(id).then(setCompletions),
           want('prizeRequests') && api.listPrizeRequests(id).then(setPrizeRequests),
           want('names') && api.familyNames().then(setNames).catch(() => {}),
+          want('settings') && api.kidTwoWallets(id).then(setTwoWallets).catch(() => {}),
+          want('practice') && Promise.all([api.listPractice(id), api.listMedals(id)]).then(([p, m]) => { setPractice(p); setMedals(m); }),
         ]);
         setError(null);
       } catch (e) {
@@ -92,7 +100,7 @@ export function KidProvider({
 
   // Refresh when the app comes back to the foreground (e.g. a parent approved points on another phone).
   useEffect(() => {
-    const onVis = () => document.visibilityState === 'visible' && reload(['ledger', 'redemptions', 'assignments', 'sessions', 'chores', 'completions', 'prizeRequests', 'rewards']);
+    const onVis = () => document.visibilityState === 'visible' && reload(['ledger', 'redemptions', 'assignments', 'sessions', 'chores', 'completions', 'prizeRequests', 'rewards', 'settings']);
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [reload]);
@@ -100,7 +108,7 @@ export function KidProvider({
   const owned = useMemo(() => new Set([...STARTERS, ...ownedList]), [ownedList]);
 
   const value: KidData = {
-    kid, subjects, assignments, sessions, ledger, owned, rewards, redemptions, chores, completions, prizeRequests, names, loading, error, mode, reload, setKid, exit,
+    kid, subjects, assignments, sessions, ledger, owned, rewards, redemptions, chores, completions, prizeRequests, names, twoWallets, practice, medals, loading, error, mode, reload, setKid, exit,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

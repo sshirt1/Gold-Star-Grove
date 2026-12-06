@@ -19,6 +19,7 @@ export interface Kid {
   login_username: string | null;
   avatar: Partial<AvatarConfig>;
   theme: Theme;
+  math_level?: string | null;
   created_at: string;
 }
 
@@ -79,6 +80,8 @@ export interface LedgerEntry {
   note?: string | null;
   chore_id?: string | null;
   completion_id?: string | null;
+  wallet?: 'both' | 'stars' | 'bucks';
+  practice_id?: string | null;
 }
 
 /** A pending entry joined with what it was earned for (for the approval screen). */
@@ -96,6 +99,7 @@ export interface Reward {
   cost: number;
   active: boolean;
   photo_path?: string | null;
+  photo_paths?: string[];
 }
 
 export interface Redemption {
@@ -168,3 +172,22 @@ export interface PrizeRequest {
 export interface FamilyParent { id: string; display_name: string; is_owner: boolean; is_me: boolean }
 
 export interface ChoreResult extends CompleteResult { completionId: string }
+
+export interface PracticeAttempt {
+  id: string;
+  kid_id: string;
+  level: string;
+  topic: string;
+  mode: 'quiz' | 'challenge';
+  score: number;
+  total: number;
+  passed: boolean;
+  seconds: number;
+  details?: unknown;
+  done_on: string;
+  created_at: string;
+}
+
+export interface PracticeMedal { kid_id: string; topic: string; medal: 'bronze' | 'silver' | 'gold'; earned_at: string }
+
+export interface PracticeResult { id: string; awards: { reason: string; amount: number; medal?: string }[]; passed: boolean; capped: boolean }

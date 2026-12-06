@@ -4,8 +4,8 @@ import type { FamilyParent, Kid, LedgerEntry, PendingEntry, PrizeRequest, Redemp
 import { Avatar } from '../../avatar/Avatar';
 import { DEFAULT_AVATAR } from '../../avatar/types';
 import { HAIR_COLORS, SKIN_TONES, CLOTH_COLORS } from '../../avatar/catalog';
-import { Empty, Sheet, useAction, useToast } from '../../components/ui';
-import { Photo, PhotoInput } from '../../components/photos';
+import { Empty, Sheet, useAction, useToast, cur, curName } from '../../components/ui';
+import { Photo, MultiPhotoInput, prizePhotos } from '../../components/photos';
 import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
@@ -28,6 +28,7 @@ export function ParentApp({
   const [prizeReqs, setPrizeReqs] = useState<PrizeRequest[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [twoWallets, setTwoWalletsState] = useState(true);
   const [selKid, setSelKid] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const { run, busy } = useAction();
@@ -37,6 +38,7 @@ export function ParentApp({
     const [k, p, r, rw, pr, n] = await Promise.all([
       api.listKids(), api.listPendingLedger(), api.listRedemptions(), api.listRewards(), api.listPrizeRequests(), api.familyNames(),
     ]);
+    api.familySettings().then((f) => setTwoWalletsState(f.two_wallets)).catch(() => {});
     setKids(k); setPending(p); setRequests(r.filter((x) => x.status === 'requested')); setRewards(rw);
     setPrizeReqs(pr.filter((x) => x.status === 'pending')); setNames(n);
     setLoading(false);
@@ -50,7 +52,7 @@ export function ParentApp({
   const approvalCount = pending.length + requests.length + prizeReqs.length;
   const sel = selKid ? kidById.get(selKid) : null;
 
-  if (sel) return <KidDetail kid={sel} names={names} onBack={() => { setSelKid(null); run(load); }} />;
+  if (sel) return <KidDetail kid={sel} names={names} twoWallets={twoWallets} onBack={() => { setSelKid(null); run(load); }} />;
 
   return (
     <div className="app-bg parent-bg">
@@ -66,14 +68,23 @@ export function ParentApp({
             onPoints={(ids, ok, note) => run(async () => { await api.decidePoints(ids, ok, note); await load(); }, ok ? 'Approved ✓' : 'Not approved')}
             onAmount={(id, amount) => run(async () => { await api.setPendingAmount(id, amount); await load(); }, 'Stars changed')}
             onReward={(id, ok) => run(async () => { await api.decideReward(id, ok); await load(); }, ok ? 'Marked as given 🎁' : 'Denied — stars returned')}
-            onPrizeReq={(id, ok, cost, note) => run(async () => { await api.decidePrizeRequest(id, ok, cost, note); await load(); }, ok ? 'Added to the shop 🎁' : 'Request declined')}
+            twoWallets={twoWallets} familyId={familyId}
+            onPrizeReq={(id, ok, cost, note, photos) => run(async () => {
+              await api.decidePrizeRequest(id, ok, cost, note);
+              if (ok) {
+                const req = await api.getPrizeRequest(id);
+                if (req.reward_id) await api.setRewardPhotos(req.reward_id, photos);
+              }
+              await load();
+            }, ok ? 'Added to the shop 🎁' : 'Request declined')}
           />
         )}
         {tab === 'activity' && <Activity kids={kidById} names={names} />}
         {tab === 'kids' && <KidsTab kids={kids} familyId={familyId} onOpen={setSelKid} reload={load} />}
-        {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} familyId={familyId} reload={load} />}
+        {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} familyId={familyId} twoWallets={twoWallets} reload={load} />}
         {tab === 'account' && (
-          <AccountTab userId={userId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut}
+          <AccountTab userId={userId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut} twoWallets={twoWallets}
+            onTwoWallets={(on) => run(async () => { await api.setTwoWallets(on); setTwoWalletsState(on); }, on ? 'Two wallets on: ⭐ Stars + 💵 Prize Bucks' : 'One shared wallet')}
             onFamilyChange={async () => { await onFamilyChange(); await load(); }} />
         )}
       </main>
@@ -91,14 +102,16 @@ export function ParentApp({
 }
 
 function Approvals({
-  kids, pending, requests, prizeReqs, busy, onPoints, onAmount, onReward, onPrizeReq,
+  kids, pending, requests, prizeReqs, busy, onPoints, onAmount, onReward, onPrizeReq, twoWallets, familyId,
 }: {
   kids: Map<string, Kid>; pending: PendingEntry[]; requests: Redemption[]; prizeReqs: PrizeRequest[]; busy: boolean;
   onPoints: (ids: string[], ok: boolean, note?: string) => void; onAmount: (id: string, amount: number) => void;
-  onReward: (id: string, ok: boolean) => void; onPrizeReq: (id: string, ok: boolean, cost: number | null, note: string) => void;
+  onReward: (id: string, ok: boolean) => void; onPrizeReq: (id: string, ok: boolean, cost: number | null, note: string, photos: string[]) => void;
+  twoWallets: boolean; familyId: string;
 }) {
   const [review, setReview] = useState<PendingEntry | null>(null);
-  const [reqEdit, setReqEdit] = useState<{ r: PrizeRequest; cost: number; note: string } | null>(null);
+  const [reqEdit, setReqEdit] = useState<{ r: PrizeRequest; cost: number; note: string; photos: string[] } | null>(null);
+  const C = cur(twoWallets, 'bucks');
   const byKid = new Map<string, PendingEntry[]>();
   pending.forEach((e) => byKid.set(e.kid_id, [...(byKid.get(e.kid_id) || []), e]));
   const nothing = pending.length === 0 && requests.length === 0 && prizeReqs.length === 0;
@@ -115,7 +128,7 @@ function Approvals({
             return (
               <div key={r.id} className="approve-row">
                 <span className="prize-emoji">{r.emoji}</span>
-                <div className="grow"><b>{k?.name}</b> bought <b>{r.title}</b><div className="muted small">★ {r.cost} · {niceDate(dayOf(r.created_at))}</div></div>
+                <div className="grow"><b>{k?.name}</b> bought <b>{r.title}</b><div className="muted small">{C} {r.cost} · {niceDate(dayOf(r.created_at))}</div></div>
                 <button className="btn btn-small" disabled={busy} onClick={() => onReward(r.id, false)}>Deny</button>
                 <button className="btn btn-small btn-primary" disabled={busy} onClick={() => onReward(r.id, true)}>Given ✓</button>
               </div>
@@ -134,10 +147,10 @@ function Approvals({
                 {r.photo_path ? <Photo path={r.photo_path} size={48} alt={r.title} /> : <span className="prize-emoji">💡</span>}
                 <div className="grow">
                   <b>{k?.name}</b> would like <b>{r.title}</b>
-                  <div className="muted small">Suggested ★ {r.suggested_cost} · {niceDate(dayOf(r.created_at))}</div>
+                  <div className="muted small">Suggested {C} {r.suggested_cost} · {niceDate(dayOf(r.created_at))}</div>
                   {r.note && <div className="hist-note">“{r.note}”</div>}
                 </div>
-                <button className="btn btn-small btn-primary" disabled={busy} onClick={() => setReqEdit({ r, cost: r.suggested_cost, note: '' })}>Review</button>
+                <button className="btn btn-small btn-primary" disabled={busy} onClick={() => setReqEdit({ r, cost: r.suggested_cost, note: '', photos: r.photo_path ? [r.photo_path] : [] })}>Review</button>
               </div>
             );
           })}
@@ -184,10 +197,12 @@ function Approvals({
       <Sheet open={!!reqEdit} onClose={() => setReqEdit(null)} title="Prize idea">
         {reqEdit && (
           <div className="form">
-            {reqEdit.r.photo_path && <Photo path={reqEdit.r.photo_path} size={120} alt={reqEdit.r.title} />}
-            <p><b>{kids.get(reqEdit.r.kid_id)?.name}</b> asked for <b>{reqEdit.r.title}</b> and suggested <b>★ {reqEdit.r.suggested_cost}</b>.</p>
+            <p><b>{kids.get(reqEdit.r.kid_id)?.name}</b> asked for <b>{reqEdit.r.title}</b> and suggested <b>{C} {reqEdit.r.suggested_cost}</b>.</p>
             {reqEdit.r.note && <p className="hist-note">“{reqEdit.r.note}”</p>}
-            <label className="field"><span>Star price (change it if you like)</span>
+            <div className="field"><span>Photos <em className="muted">(optional, up to 3 — {kids.get(reqEdit.r.kid_id)?.name}'s photo is included if they sent one)</em></span>
+              <MultiPhotoInput folder={`family/${familyId}`} value={reqEdit.photos} onChange={(photos) => setReqEdit({ ...reqEdit, photos })} label="📷 Add photo" />
+            </div>
+            <label className="field"><span>Price in {curName(twoWallets, 'bucks')} (change it if you like)</span>
               <input type="number" min={0} value={reqEdit.cost} onChange={(e) => setReqEdit({ ...reqEdit, cost: +e.target.value })} />
             </label>
             <label className="field"><span>Note to {kids.get(reqEdit.r.kid_id)?.name} <em className="muted">(optional)</em></span>
@@ -195,9 +210,9 @@ function Approvals({
             </label>
             <p className="muted small">Adding it puts it in {kids.get(reqEdit.r.kid_id)?.name}'s shop only. You can edit it later in Prizes.</p>
             <div className="form-actions">
-              <button className="btn" disabled={busy} onClick={() => { onPrizeReq(reqEdit.r.id, false, null, reqEdit.note); setReqEdit(null); }}>Not now</button>
-              <button className="btn btn-primary" disabled={busy || reqEdit.cost < 0} onClick={() => { onPrizeReq(reqEdit.r.id, true, Math.round(reqEdit.cost), reqEdit.note); setReqEdit(null); }}>
-                Add for ★ {Math.round(reqEdit.cost) || 0}
+              <button className="btn" disabled={busy} onClick={() => { onPrizeReq(reqEdit.r.id, false, null, reqEdit.note, []); setReqEdit(null); }}>Not now</button>
+              <button className="btn btn-primary" disabled={busy || reqEdit.cost < 0} onClick={() => { onPrizeReq(reqEdit.r.id, true, Math.round(reqEdit.cost), reqEdit.note, reqEdit.photos); setReqEdit(null); }}>
+                Add for {C} {Math.round(reqEdit.cost) || 0}
               </button>
             </div>
           </div>
@@ -287,8 +302,9 @@ function Activity({ kids, names }: { kids: Map<string, Kid>; names: Record<strin
   );
 }
 
-function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange }: {
+function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange, twoWallets, onTwoWallets }: {
   userId: string; email: string; hasKids: boolean; onSignOut: () => void; onFamilyChange: () => Promise<void>;
+  twoWallets: boolean; onTwoWallets: (on: boolean) => void;
 }) {
   const [parents, setParents] = useState<FamilyParent[]>([]);
   const [name, setName] = useState('');
@@ -365,6 +381,15 @@ function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange }: {
           </div>
         </div>
       )}
+
+      <div className="card">
+        <h3>💰 Wallets</h3>
+        <label className="toggle"><input type="checkbox" checked={twoWallets} onChange={(e) => onTwoWallets(e.target.checked)} />
+          <span>Two wallets: ⭐ Stars and 💵 Prize Bucks</span></label>
+        <p className="muted small">{twoWallets
+          ? 'Every task earns the same amount of both. Stars buy avatar items and backgrounds; Prize Bucks buy real prizes, so kids never have to choose between them.'
+          : 'One shared wallet: avatar items and real prizes are bought with the same stars.'}</p>
+      </div>
 
       <div className="card">
         <h3>How it works</h3>
@@ -456,7 +481,8 @@ const PRIZE_IDEAS = [
   { emoji: '💵', title: '$5 allowance bonus', cost: 300 },
 ];
 
-function PrizesTab({ rewards, kids, familyId, reload }: { rewards: Reward[]; kids: Kid[]; familyId: string; reload: () => Promise<void> }) {
+function PrizesTab({ rewards, kids, familyId, twoWallets, reload }: { rewards: Reward[]; kids: Kid[]; familyId: string; twoWallets: boolean; reload: () => Promise<void> }) {
+  const C = cur(twoWallets, 'bucks');
   const [edit, setEdit] = useState<Partial<Reward> | null>(null);
   const { run, busy } = useAction();
   const save = () => edit && run(async () => {
@@ -472,10 +498,10 @@ function PrizesTab({ rewards, kids, familyId, reload }: { rewards: Reward[]; kid
       <div className="prize-list">
         {rewards.map((r) => (
           <div key={r.id} className={`prize card ${r.active ? '' : 'inactive'}`}>
-            {r.photo_path ? <Photo path={r.photo_path} size={48} alt={r.title} /> : <span className="prize-emoji">{r.emoji}</span>}
+            {prizePhotos(r).length ? <Photo path={prizePhotos(r)[0]} size={56} alt={r.title} /> : <span className="prize-emoji">{r.emoji}</span>}
             <div className="prize-main">
               <b>{r.title}</b>
-              <small className="muted">★ {r.cost} · {r.kid_id ? `Only ${kids.find((k) => k.id === r.kid_id)?.name}` : 'All kids'}{r.active ? '' : ' · hidden'}</small>
+              <small className="muted">{C} {r.cost}{prizePhotos(r).length > 1 ? ` · 📷 ${prizePhotos(r).length}` : ''} · {r.kid_id ? `Only ${kids.find((k) => k.id === r.kid_id)?.name}` : 'All kids'}{r.active ? '' : ' · hidden'}</small>
             </div>
             <button className="btn btn-small" onClick={() => setEdit(r)}>Edit</button>
           </div>
@@ -486,24 +512,24 @@ function PrizesTab({ rewards, kids, familyId, reload }: { rewards: Reward[]; kid
       <h2 className="group-title">Ideas — tap to add</h2>
       <div className="chip-row">
         {PRIZE_IDEAS.filter((p) => !rewards.some((r) => r.title === p.title)).map((p) => (
-          <button key={p.title} className="chip" onClick={() => setEdit({ ...p, active: true, kid_id: null })}>{p.emoji} {p.title} · ★{p.cost}</button>
+          <button key={p.title} className="chip" onClick={() => setEdit({ ...p, active: true, kid_id: null })}>{p.emoji} {p.title} · {C}{p.cost}</button>
         ))}
       </div>
 
       <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit prize' : 'New prize'}>
         {edit && (
           <div className="form">
+            <div className="field photo-hint"><span>📷 Photos <em className="muted">(optional, up to 3 — show the real thing!)</em></span>
+              <MultiPhotoInput folder={`family/${familyId}`} value={prizePhotos(edit)} onChange={(photo_paths) => setEdit({ ...edit, photo_paths })} label="📷 Add photo" />
+            </div>
             <label className="field"><span>Prize</span><input value={edit.title || ''} onChange={(e) => setEdit({ ...edit, title: e.target.value })} placeholder="e.g. Extra screen time" /></label>
             <div className="field"><span>Emoji</span>
               <div className="icon-pick">{['🎁', '📱', '🍕', '🍦', '🌙', '🎬', '🧹', '🛝', '🎮', '💵', '🧸', '📚', '🎨', '⚽', '🏊', '🍪', '🎡', '👯'].map((em) => (
                 <button key={em} className={edit.emoji === em ? 'on' : ''} onClick={() => setEdit({ ...edit, emoji: em })}>{em}</button>
               ))}</div>
             </div>
-            <div className="field"><span>Photo <em className="muted">(optional — show the real thing!)</em></span>
-              <PhotoInput folder={`family/${familyId}`} value={edit.photo_path || null} onChange={(photo_path) => setEdit({ ...edit, photo_path })} label="📷 Take or choose a photo" />
-            </div>
-            <label className="field"><span>Cost in stars</span><input type="number" min={0} value={edit.cost ?? 0} onChange={(e) => setEdit({ ...edit, cost: +e.target.value })} /></label>
-            <p className="muted small">Tip: a typical day of homework earns about 20–40 stars. Small prizes at 30–80, big ones at 300+ teach saving up.</p>
+            <label className="field"><span>Cost in {curName(twoWallets, 'bucks')}</span><input type="number" min={0} value={edit.cost ?? 0} onChange={(e) => setEdit({ ...edit, cost: +e.target.value })} /></label>
+            <p className="muted small">Tip: a typical day of homework earns about 20–40. Small prizes at 30–80, big ones at 300+ teach saving up.</p>
             <label className="field"><span>Who can get it?</span>
               <select value={edit.kid_id || ''} onChange={(e) => setEdit({ ...edit, kid_id: e.target.value || null })}>
                 <option value="">All kids</option>

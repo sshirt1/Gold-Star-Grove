@@ -4,7 +4,7 @@ import { AssignmentCard } from './AssignmentCard';
 import { Avatar } from '../../avatar/Avatar';
 import { addDays, daysBetween, todayStr } from '../../lib/dates';
 import { points, streaks } from '../../lib/stats';
-import { Empty, ProgressBar, Ring, StarCount } from '../../components/ui';
+import { Empty, ProgressBar, Ring, Wallet, cur } from '../../components/ui';
 import type { Assignment } from '../../lib/types';
 import { resolveWishes } from '../../lib/wish';
 import { choresForToday, completionFor } from '../../lib/chores';
@@ -18,11 +18,11 @@ function greeting() {
 }
 
 export function Today({ onOpen, onAdd, onGoShop, onGoChores }: { onOpen: (a: Assignment) => void; onAdd: () => void; onGoShop: () => void; onGoChores: () => void }) {
-  const { kid, assignments, subjects, ledger, rewards, owned, chores, completions } = useKid();
+  const { kid, assignments, subjects, ledger, rewards, owned, chores, completions, twoWallets } = useKid();
   const [showDone, setShowDone] = useState(false);
   const today = todayStr();
   const subj = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
-  const { balance, pending } = points(ledger);
+  const wallet = points(ledger, twoWallets);
   const { current: streak } = streaks(assignments);
 
   const open = assignments.filter((a) => !a.done);
@@ -43,6 +43,8 @@ export function Today({ onOpen, onAdd, onGoShop, onGoChores }: { onOpen: (a: Ass
   const totalToday = doneToday + leftToday;
   const wishes = resolveWishes(kid.theme, rewards, owned);
   const goal = wishes[0];
+  const gw = goal?.kind === 'reward' ? 'bucks' : 'stars';
+  const have = gw === 'bucks' ? wallet.bucks : wallet.stars;
   const { daily: choresToday } = choresForToday(chores, completions, today);
   const choresDoneToday = choresToday.filter((c) => completionFor(c, completions, today)).length;
 
@@ -54,7 +56,7 @@ export function Today({ onOpen, onAdd, onGoShop, onGoChores }: { onOpen: (a: Ass
           <p className="muted">{greeting()},</p>
           <h1>{kid.name}!</h1>
           <div className="hero-stats">
-            <StarCount n={balance} pending={pending} />
+            <Wallet w={wallet} />
             <span className="streak-pill" title="Days in a row with homework finished (weekends don't count against you)">🔥 {streak}</span>
           </div>
         </div>
@@ -68,9 +70,9 @@ export function Today({ onOpen, onAdd, onGoShop, onGoChores }: { onOpen: (a: Ass
         <button className="goal card" onClick={onGoShop}>
           {goal.photo ? <Photo path={goal.photo} size={44} alt={goal.name} /> : <span className="goal-emoji">{goal.emoji}</span>}
           <div className="goal-main">
-            <div className="row-between"><b>💖 Top wish: {goal.name}</b><span className="muted">{Math.min(balance, goal.cost)}/{goal.cost} ★</span></div>
-            <ProgressBar value={goal.cost ? balance / goal.cost : 1} color="var(--gold)" />
-            {balance >= goal.cost && <small className="ok-text">You have enough stars! Tap to get it 🎉</small>}
+            <div className="row-between"><b>💖 Top wish: {goal.name}</b><span className="muted">{Math.min(have, goal.cost)}/{goal.cost} {cur(twoWallets, gw)}</span></div>
+            <ProgressBar value={goal.cost ? have / goal.cost : 1} color="var(--gold)" />
+            {have >= goal.cost && <small className="ok-text">You have enough! Tap to get it 🎉</small>}
           </div>
         </button>
       )}

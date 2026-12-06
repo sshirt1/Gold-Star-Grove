@@ -29,13 +29,13 @@ const CATS: Cat[] = [
 const HEAD_SLOTS: Slot[] = ['eyes', 'brows', 'mouth', 'hair', 'hat', 'glasses', 'earrings'];
 
 export function AvatarStudio() {
-  const { kid, owned, ledger, reload, setKid } = useKid();
+  const { kid, owned, ledger, reload, setKid, twoWallets } = useKid();
   const { run, busy } = useAction();
   const saved = withDefaults(kid.avatar);
   const [draft, setDraft] = useState<AvatarConfig>(saved);
   const [cat, setCat] = useState('hair');
   const [locked, setLocked] = useState<Item | null>(null);
-  const { balance } = points(ledger);
+  const { stars: balance } = points(ledger, twoWallets);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const c = CATS.find((x) => x.id === cat)!;
 

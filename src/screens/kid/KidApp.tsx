@@ -11,7 +11,7 @@ import { KidSettings } from './KidSettings';
 import { AssignmentDetail } from './AssignmentDetail';
 import { AssignmentForm } from '../../components/AssignmentForm';
 import { StatsView } from '../../components/StatsView';
-import { Sheet, StarCount, useAction, useToast } from '../../components/ui';
+import { Sheet, Wallet, useAction, useToast } from '../../components/ui';
 import { Avatar } from '../../avatar/Avatar';
 import * as api from '../../lib/api';
 import { ITEMS, meetsUnlock, SLOT_FIELD } from '../../avatar/catalog';
@@ -51,7 +51,7 @@ function useBackground() {
 
 function KidShell() {
   const data = useKid();
-  const { kid, assignments, subjects, sessions, ledger, chores, completions, loading, error, reload } = data;
+  const { kid, assignments, subjects, sessions, ledger, chores, completions, twoWallets, loading, error, reload } = data;
   const { active, now, pause } = useTimer();
   const toast = useToast();
   const { run, busy } = useAction();
@@ -90,7 +90,7 @@ function KidShell() {
 
   const openA = useMemo(() => assignments.find((a) => a.id === openId) || null, [assignments, openId]);
   const activeA = active ? assignments.find((a) => a.id === active.assignment_id) : null;
-  const { balance, pending } = points(ledger);
+  const wallet = points(ledger, twoWallets);
   const accent = kid.theme.accent || ACCENTS[0];
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
@@ -122,7 +122,7 @@ function KidShell() {
           <span>{kid.name}</span>
         </button>
         <div className="topbar-right">
-          <button className="pill" onClick={() => setTab('shop')}><StarCount n={balance} pending={pending} /></button>
+          <button className="pill" onClick={() => setTab('shop')}><Wallet w={wallet} /></button>
           <button className={`icon-btn ${tab === 'settings' ? 'on' : ''}`} onClick={() => setTab('settings')} aria-label="Settings">⚙️</button>
         </div>
       </header>

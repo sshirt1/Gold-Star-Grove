@@ -11,14 +11,14 @@ import { Avatar } from '../../avatar/Avatar';
 import { StatsView } from '../../components/StatsView';
 import { AssignmentForm } from '../../components/AssignmentForm';
 import { SubjectManager } from '../../components/SubjectManager';
-import { Empty, Sheet, StarCount, useAction } from '../../components/ui';
+import { Empty, Sheet, Wallet, cur, useAction } from '../../components/ui';
 import { points, secondsForAssignment } from '../../lib/stats';
 import { dueLabel, fmtDuration, todayStr, urgency } from '../../lib/dates';
 import { SizeStars } from '../kid/AssignmentCard';
 
 type Tab = 'overview' | 'homework' | 'chores' | 'history' | 'settings';
 
-export function KidDetail({ kid: initial, names, onBack }: { kid: Kid; names: Record<string, string>; onBack: () => void }) {
+export function KidDetail({ kid: initial, names, twoWallets, onBack }: { kid: Kid; names: Record<string, string>; twoWallets: boolean; onBack: () => void }) {
   const [kid, setKid] = useState(initial);
   const [tab, setTab] = useState<Tab>('overview');
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -46,7 +46,7 @@ export function KidDetail({ kid: initial, names, onBack }: { kid: Kid; names: Re
   useEffect(() => { run(load); }, [load, run]);
 
   const subj = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
-  const { balance, pending } = points(ledger);
+  const wallet = points(ledger, twoWallets);
   const open = assignments.filter((a) => !a.done);
   const done = assignments.filter((a) => a.done).sort((x, y) => (y.completed_at || '').localeCompare(x.completed_at || ''));
 
@@ -75,7 +75,7 @@ export function KidDetail({ kid: initial, names, onBack }: { kid: Kid; names: Re
       <header className="topbar parent">
         <button className="btn btn-ghost" onClick={onBack}>← Kids</button>
         <div className="brand-small with-avatar"><Avatar config={kid.avatar} size={34} headOnly /> {kid.name}</div>
-        <StarCount n={balance} pending={pending} />
+        <Wallet w={wallet} />
       </header>
       <main className="content">
         <div className="screen">
@@ -140,8 +140,8 @@ export function KidDetail({ kid: initial, names, onBack }: { kid: Kid; names: Re
                     <div key={w.id} className="wish-row">
                       <span className="hist-icon">{i === 0 ? '⭐' : w.emoji}</span>
                       <div className="grow">
-                        <div className="row-between"><b>{w.name}</b><span className="muted small">{Math.min(balance, w.cost)}/{w.cost} ★</span></div>
-                        <ProgressBar value={w.cost ? balance / w.cost : 1} color="var(--gold)" />
+                        <div className="row-between"><b>{w.name}</b><span className="muted small">{Math.min(w.kind === 'reward' ? wallet.bucks : wallet.stars, w.cost)}/{w.cost} {cur(twoWallets, w.kind === 'reward' ? 'bucks' : 'stars')}</span></div>
+                        <ProgressBar value={w.cost ? (w.kind === 'reward' ? wallet.bucks : wallet.stars) / w.cost : 1} color="var(--gold)" />
                       </div>
                     </div>
                   ));
@@ -149,7 +149,7 @@ export function KidDetail({ kid: initial, names, onBack }: { kid: Kid; names: Re
               </section>
               <section className="card">
                 <h2>🛍️ Purchases</h2>
-                <PurchaseHistory ledger={ledger} redemptions={redemptions} names={names} />
+                <PurchaseHistory ledger={ledger} redemptions={redemptions} names={names} two={twoWallets} />
               </section>
               <section className="card">
                 <h2>⭐ Star history</h2>

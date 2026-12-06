@@ -155,6 +155,23 @@ export function StarCount({ n, pending }: { n: number; pending?: number }) {
   );
 }
 
+/** Shows ⭐ Stars and 💵 Prize Bucks (or just stars when the family uses one wallet). */
+export function Wallet({ w, only }: { w: { stars: number; bucks: number; pending: number; two: boolean }; only?: 'stars' | 'bucks' }) {
+  if (!w.two) return <StarCount n={w.stars} pending={w.pending} />;
+  return (
+    <span className="wallet">
+      {only !== 'bucks' && <span className="starcount"><span className="star-ico">★</span>{w.stars}</span>}
+      {only !== 'stars' && <span className="buckcount" title="Prize Bucks"><span className="buck-ico">💵</span>{w.bucks}</span>}
+      {w.pending ? <span className="pending-pts" title="Waiting for a grown-up to approve">+{w.pending} waiting</span> : null}
+    </span>
+  );
+}
+
+/** Currency label for a price. */
+export const cur = (two: boolean, wallet: 'stars' | 'bucks') => (two && wallet === 'bucks' ? '💵' : '★');
+export const curName = (two: boolean, wallet: 'stars' | 'bucks', n = 2) =>
+  two && wallet === 'bucks' ? (n === 1 ? 'Prize Buck' : 'Prize Bucks') : n === 1 ? 'star' : 'stars';
+
 export function Empty({ emoji, title, children }: { emoji: string; title: string; children?: ReactNode }) {
   return (
     <div className="empty">

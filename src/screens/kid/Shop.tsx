@@ -6,26 +6,28 @@ import { Avatar } from '../../avatar/Avatar';
 import { withDefaults } from '../../avatar/types';
 import { BACKGROUNDS, bgItemId } from '../../lib/themes';
 import { points, streaks, totalSeconds } from '../../lib/stats';
-import { ProgressBar, Sheet, StarCount, useAction, Empty } from '../../components/ui';
+import { ProgressBar, Sheet, Wallet, cur, curName, useAction, Empty } from '../../components/ui';
 import { burst, sounds } from '../../lib/fx';
 import { getWishlist, resolveWishes, withWishlist, WISH_MAX } from '../../lib/wish';
 import { choresDone } from '../../lib/stats';
 import { PurchaseHistory } from '../../components/History';
-import { Photo, PhotoInput } from '../../components/photos';
+import { Photo, PhotoInput, PhotoCarousel, prizePhotos } from '../../components/photos';
 
 export { SLOT_EMOJI } from '../../lib/wish';
 
 type Tab = 'avatar' | 'backgrounds' | 'prizes' | 'wishes' | 'mine';
 
 export function Shop() {
-  const { kid, ledger, owned, rewards, redemptions, assignments, sessions, prizeRequests, names, reload, setKid } = useKid();
+  const { kid, ledger, owned, rewards, redemptions, assignments, sessions, prizeRequests, names, twoWallets, reload, setKid } = useKid();
   const { run, busy } = useAction();
   const [tab, setTab] = useState<Tab>('avatar');
   const [confirm, setConfirm] = useState<{ id: string; name: string; cost: number; kind: 'item' | 'bg' | 'reward'; preview?: React.ReactNode } | null>(null);
   const [justBought, setJustBought] = useState<Item | null>(null);
   const [filter, setFilter] = useState<string>('all');
   const [asking, setAsking] = useState<{ title: string; note: string; cost: number; photo: string | null } | null>(null);
-  const { balance, pending } = points(ledger);
+  const wallet = points(ledger, twoWallets);
+  const { stars: balance, bucks } = wallet;
+  const CB = cur(twoWallets, 'bucks');
   const progress: Progress = useMemo(() => ({
     tasks: assignments.filter((a) => a.done).length,
     bestStreak: streaks(assignments).best,
@@ -133,7 +135,7 @@ export function Shop() {
     <div className="screen">
       <div className="row-between">
         <h1 className="screen-title">Prize shop</h1>
-        <div className="balance-big"><StarCount n={balance} pending={pending} /></div>
+        <div className="balance-big"><Wallet w={wallet} /></div>
       </div>
       <div className="tabs">
         <button className={tab === 'avatar' ? 'on' : ''} onClick={() => setTab('avatar')}>🧑‍🎤 Avatar stuff</button>
@@ -193,31 +195,32 @@ export function Shop() {
               <p>Ask a grown-up to add some prizes in Parent mode, like extra screen time or picking dinner!</p>
             </Empty>
           )}
-          <div className="prize-list">
+          <div className="prize-cards">
             {rewards.map((r) => {
-              const can = balance >= r.cost;
+              const can = bucks >= r.cost;
               const gid = `reward:${r.id}`;
               const isGoal = isWish(gid);
+              const photos = prizePhotos(r);
               return (
-                <div key={r.id} className={`prize card ${isGoal ? 'is-goal' : ''}`}>
-                  {r.photo_path ? <Photo path={r.photo_path} size={52} alt={r.title} /> : <span className="prize-emoji">{r.emoji}</span>}
-                  <div className="prize-main">
-                    <b>{r.title}</b>
-                    <ProgressBar value={balance / r.cost} color="var(--gold)" />
-                    <small className="muted">{can ? 'You can get this!' : `${r.cost - balance} more stars to go`}</small>
+                <div key={r.id} className={`prize-card card ${isGoal ? 'is-goal' : ''}`}>
+                  {heart(gid)}
+                  {photos.length ? <PhotoCarousel paths={photos} alt={r.title} /> : <div className="prize-noimg">{r.emoji}</div>}
+                  <b>{r.emoji} {r.title}</b>
+                  <ProgressBar value={bucks / r.cost} color="var(--gold)" />
+                  <div className="row-between">
+                    <small className={can ? 'ok-text' : 'muted'}>{can ? 'You can get this!' : `${r.cost - bucks} more to go`}</small>
+                    <button className={`btn btn-small ${can ? 'btn-gold' : ''}`} disabled={!can}
+                      onClick={() => setConfirm({ id: r.id, name: r.title, cost: r.cost, kind: 'reward', preview: photos.length ? <Photo path={photos[0]} size={140} alt={r.title} /> : <span className="prize-emoji big">{r.emoji}</span> })}>
+                      {CB} {r.cost}
+                    </button>
                   </div>
-                  {heart(gid, 'static')}
-                  <button className={`btn ${can ? 'btn-gold' : ''}`} disabled={!can}
-                    onClick={() => setConfirm({ id: r.id, name: r.title, cost: r.cost, kind: 'reward', preview: <span className="prize-emoji big">{r.emoji}</span> })}>
-                    ★ {r.cost}
-                  </button>
                 </div>
               );
             })}
           </div>
           <div className="card ask-card">
             <h3>💡 Got an idea for a prize?</h3>
-            <p className="muted small">Ask a grown-up to add it. Suggest a star price, and they'll decide.</p>
+            <p className="muted small">Ask a grown-up to add it. Suggest a price, and they'll decide.</p>
             <button className="btn btn-primary" onClick={() => setAsking({ title: '', note: '', cost: 100, photo: null })}>Ask for a new prize</button>
           </div>
           {prizeRequests.length > 0 && (
@@ -226,9 +229,9 @@ export function Shop() {
               <ul className="log">
                 {prizeRequests.map((r) => (
                   <li key={r.id}>
-                    <span>💡 {r.title} <span className="muted small">(asked ★{r.suggested_cost})</span></span>
+                    <span>💡 {r.title} <span className="muted small">(asked {CB}{r.suggested_cost})</span></span>
                     <span className={`tag tag-${r.status === 'pending' ? 'requested' : r.status === 'approved' ? 'approved' : 'denied'}`}>
-                      {r.status === 'pending' ? 'Waiting for a grown-up' : r.status === 'approved' ? `Added for ★${r.final_cost}${names[r.decided_by || ''] ? ` by ${names[r.decided_by || '']}` : ''}!` : 'Not this time'}
+                      {r.status === 'pending' ? 'Waiting for a grown-up' : r.status === 'approved' ? `Added for ${CB}${r.final_cost}${names[r.decided_by || ''] ? ` by ${names[r.decided_by || '']}` : ''}!` : 'Not this time'}
                     </span>
                     {r.parent_note && <span className="hist-note">💬 {r.parent_note}</span>}
                   </li>
@@ -246,15 +249,17 @@ export function Shop() {
             <p className="muted">Tap 🤍 on anything in the shop to add it (up to {WISH_MAX}). Your top wish shows on your home screen.</p>
             {!ws.length && <Empty emoji="💖" title="Your wish list is empty"><p>Find something you love in the shop and tap the heart!</p></Empty>}
             {ws.map((w, i) => {
-              const can = balance >= w.cost;
+              const have = w.kind === 'reward' ? bucks : balance;
+              const C = w.kind === 'reward' ? CB : '★';
+              const can = have >= w.cost;
               return (
                 <div key={w.id} className={`wish card ${i === 0 ? 'top' : ''}`}>
                   <div className="wish-rank">{i === 0 ? '⭐' : i + 1}</div>
                   {w.photo ? <Photo path={w.photo} size={48} alt={w.name} /> : <span className="prize-emoji">{w.emoji}</span>}
                   <div className="prize-main">
-                    <div className="row-between"><b>{w.name}</b><span className="muted small">{Math.min(balance, w.cost)}/{w.cost} ★</span></div>
-                    <ProgressBar value={w.cost ? balance / w.cost : 1} color="var(--gold)" />
-                    <small className={can ? 'ok-text' : 'muted'}>{can ? 'You have enough! 🎉' : `${w.cost - balance} more stars to go`}</small>
+                    <div className="row-between"><b>{w.name}</b><span className="muted small">{Math.min(have, w.cost)}/{w.cost} {C}</span></div>
+                    <ProgressBar value={w.cost ? have / w.cost : 1} color="var(--gold)" />
+                    <small className={can ? 'ok-text' : 'muted'}>{can ? 'You have enough! 🎉' : `${w.cost - have} more ${curName(twoWallets, w.kind === 'reward' ? 'bucks' : 'stars')} to go`}</small>
                   </div>
                   <div className="wish-actions">
                     <button className="btn btn-small btn-ghost" disabled={i === 0} onClick={() => moveWish(w.id, -1)} aria-label="Move up">▲</button>
@@ -275,7 +280,7 @@ export function Shop() {
         );
       })()}
 
-      {tab === 'mine' && <PurchaseHistory ledger={ledger} redemptions={redemptions} names={names} />}
+      {tab === 'mine' && <PurchaseHistory ledger={ledger} redemptions={redemptions} names={names} two={twoWallets} />}
 
       <Sheet open={!!asking} onClose={() => setAsking(null)} title="💡 Ask for a new prize">
         {asking && (
@@ -289,7 +294,7 @@ export function Shop() {
           }}>
             <label className="field"><span>What prize?</span><input value={asking.title} onChange={(e) => setAsking({ ...asking, title: e.target.value })} placeholder="e.g. Trip to the trampoline park" maxLength={60} autoFocus /></label>
             <label className="field"><span>Why do you want it? <em className="muted">(optional)</em></span><input value={asking.note} onChange={(e) => setAsking({ ...asking, note: e.target.value })} maxLength={140} /></label>
-            <label className="field"><span>How many stars should it cost?</span>
+            <label className="field"><span>How many {curName(twoWallets, 'bucks')} should it cost?</span>
               <input type="number" min={0} value={asking.cost} onChange={(e) => setAsking({ ...asking, cost: +e.target.value })} />
             </label>
             <div className="field"><span>Photo <em className="muted">(optional)</em></span>
@@ -308,7 +313,7 @@ export function Shop() {
           <div className="center">
             <div className="confirm-preview">{confirm.preview}</div>
             <h2>{confirm.name}</h2>
-            <p>This costs <b>★ {confirm.cost}</b>. You'll have <b>★ {balance - confirm.cost}</b> left.</p>
+            {(() => { const C = confirm.kind === 'reward' ? CB : '★'; const h = confirm.kind === 'reward' ? bucks : balance; return <p>This costs <b>{C} {confirm.cost}</b>. You'll have <b>{C} {h - confirm.cost}</b> left.</p>; })()}
             {confirm.kind === 'reward' && <p className="muted small">A grown-up will approve it and give you your prize.</p>}
             <div className="form-actions center">
               <button className="btn" onClick={() => setConfirm(null)}>Not yet</button>

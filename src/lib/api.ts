@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { supabase, SUPABASE_URL, SUPABASE_KEY, kidEmail } from './supabase';
 import type {
   Assignment, Chore, ChoreCompletion, ChoreResult, CompleteResult, FamilyParent, Kid, LedgerEntry, PendingEntry,
-  PrizeRequest, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
+  PracticeAttempt, PracticeMedal, PracticeResult, PrizeRequest, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
 } from './types';
 import type { AvatarConfig } from '../avatar/types';
 import { addDays, todayStr } from './dates';
@@ -305,7 +305,8 @@ export async function listRewards(): Promise<Reward[]> {
 }
 
 export async function saveReward(r: Partial<Reward> & { parent_id: string }) {
-  if (r.photo_path === undefined) delete r.photo_path;
+  if (r.photo_paths) r.photo_path = r.photo_paths[0] ?? null;
+  else if (r.photo_path === undefined) delete r.photo_path;
   if (r.id) check(await supabase.from('rewards').update(r).eq('id', r.id));
   else check(await supabase.from('rewards').insert(r));
 }
@@ -473,4 +474,57 @@ export async function photoUrl(path: string): Promise<string | null> {
 
 export async function setAssignmentPhoto(id: string, path: string | null) {
   check(await supabase.from('assignments').update({ photo_path: path }).eq('id', id));
+}
+
+// ---------------- V3: wallets, math practice ----------------
+
+export async function familySettings(): Promise<{ two_wallets: boolean }> {
+  return check(await supabase.rpc('family_settings'));
+}
+
+/** Whether this kid's family uses two wallets (works for kid logins too). */
+export async function kidTwoWallets(kidId: string): Promise<boolean> {
+  return check(await supabase.rpc('family_two_wallets', { k: kidId }));
+}
+
+export async function setTwoWallets(on: boolean) {
+  check(await supabase.rpc('set_two_wallets', { p_on: on }));
+}
+
+export async function setMathLevel(kidId: string, level: string | null) {
+  check(await supabase.from('kids').update({ math_level: level }).eq('id', kidId));
+}
+
+export async function listPractice(kidId: string, sinceDays = 365): Promise<PracticeAttempt[]> {
+  const since = new Date(Date.now() - sinceDays * 86400000).toISOString();
+  return check(
+    await supabase.from('practice_attempts').select('id, kid_id, level, topic, mode, score, total, passed, seconds, done_on, created_at')
+      .eq('kid_id', kidId).gte('created_at', since).order('created_at', { ascending: false }),
+  );
+}
+
+export async function getPracticeAttempt(id: string): Promise<PracticeAttempt> {
+  return check(await supabase.from('practice_attempts').select('*').eq('id', id).single());
+}
+
+export async function listMedals(kidId: string): Promise<PracticeMedal[]> {
+  return check(await supabase.from('practice_medals').select('*').eq('kid_id', kidId));
+}
+
+export async function finishPractice(kidId: string, r: {
+  level: string; topic: string; topicName: string; mode: 'quiz' | 'challenge'; score: number; total: number; seconds: number; details: unknown;
+}): Promise<PracticeResult> {
+  return check(await supabase.rpc('finish_practice', {
+    p_kid: kidId, p_level: r.level, p_topic: r.topic, p_mode: r.mode, p_score: r.score, p_total: r.total,
+    p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
+  }));
+}
+
+/** After accepting a kid's prize idea, attach photos to the prize it became. */
+export async function setRewardPhotos(rewardId: string, paths: string[]) {
+  check(await supabase.from('rewards').update({ photo_paths: paths, photo_path: paths[0] ?? null }).eq('id', rewardId));
+}
+
+export async function getPrizeRequest(id: string): Promise<PrizeRequest> {
+  return check(await supabase.from('prize_requests').select('*').eq('id', id).single());
 }

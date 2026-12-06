@@ -11,14 +11,22 @@ export function choresDone(ledger: LedgerEntry[]) {
   return ledger.filter((e) => e.kind === 'earn' && e.status !== 'rejected' && (e.chore_id || e.reason.startsWith('Chore:'))).length;
 }
 
-export function points(ledger: LedgerEntry[]) {
-  let balance = 0, pending = 0, earnedTotal = 0;
+export interface Wallets { balance: number; stars: number; bucks: number; pending: number; earnedTotal: number; two: boolean }
+
+/** Balances. With two wallets, earnings count toward both; avatar buys come out of Stars, prizes out of Prize Bucks. */
+export function points(ledger: LedgerEntry[], two = false): Wallets {
+  let balance = 0, stars = 0, bucks = 0, pending = 0, earnedTotal = 0;
   for (const e of ledger) {
-    if (e.status === 'approved') balance += e.amount;
     if (e.status === 'pending') pending += e.amount;
-    if (e.status === 'approved' && e.amount > 0 && (e.kind === 'earn' || e.kind === 'bonus' || e.kind === 'adjust')) earnedTotal += e.amount;
+    if (e.status !== 'approved') continue;
+    balance += e.amount;
+    const w = e.wallet || (e.kind === 'purchase' ? 'stars' : e.kind === 'reward' || e.kind === 'refund' ? 'bucks' : 'both');
+    if (w !== 'bucks') stars += e.amount;
+    if (w !== 'stars') bucks += e.amount;
+    if (e.amount > 0 && (e.kind === 'earn' || e.kind === 'bonus' || e.kind === 'adjust')) earnedTotal += e.amount;
   }
-  return { balance, pending, earnedTotal };
+  if (!two) { stars = balance; bucks = balance; }
+  return { balance, stars, bucks, pending, earnedTotal, two };
 }
 
 const isWeekend = (d: string) => { const w = parseDate(d).getDay(); return w === 0 || w === 6; };
