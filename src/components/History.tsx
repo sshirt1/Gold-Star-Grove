@@ -5,16 +5,17 @@ import { bgById } from '../lib/themes';
 import { niceDate, dayOf } from '../lib/dates';
 import { Empty } from './ui';
 
-export type Source = 'homework' | 'chore' | 'shop' | 'grownup';
+export type Source = 'homework' | 'chore' | 'practice' | 'shop' | 'grownup';
 
 export function sourceOf(e: LedgerEntry): Source {
   if (e.kind === 'purchase' || e.kind === 'reward' || e.kind === 'refund') return 'shop';
   if (e.chore_id || e.completion_id || e.reason.startsWith('Chore:') || e.reason === 'All chores done today!') return 'chore';
+  if (e.practice_id || e.reason.startsWith('Practice:') || e.reason.startsWith('Quiz passed:') || / medal: /.test(e.reason)) return 'practice';
   if (e.assignment_id) return 'homework';
   return e.kind === 'adjust' ? 'grownup' : 'homework';
 }
 
-export const SOURCE_LABEL: Record<Source, string> = { homework: '📚 Homework', chore: '🧹 Chore', shop: '🛍️ Shop', grownup: '💛 From a grown-up' };
+export const SOURCE_LABEL: Record<Source, string> = { homework: '📚 Homework', chore: '🧹 Chore', practice: '🧮 Practice', shop: '🛍️ Shop', grownup: '💛 From a grown-up' };
 
 /** "Bought hair:wavy" → "Wavy (hair)" */
 export function purchaseName(e: LedgerEntry) {
@@ -67,7 +68,7 @@ export function StarHistory({ ledger, names, limit = 150, onAdjust }: { ledger: 
   return (
     <div className="history">
       <div className="chip-row">
-        {(['all', 'homework', 'chore', 'shop', 'grownup'] as const).map((f) => (
+        {(['all', 'homework', 'chore', 'practice', 'shop', 'grownup'] as const).map((f) => (
           <button key={f} className={`chip ${filter === f ? 'chip-on' : ''}`} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : SOURCE_LABEL[f]}</button>
         ))}
       </div>

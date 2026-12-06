@@ -3,6 +3,8 @@ import * as api from '../../lib/api';
 import type { Assignment, Chore, ChoreCompletion, Kid, LedgerEntry, Redemption, Reward, Subject, TimeSession } from '../../lib/types';
 import { ChoreForm } from '../../components/ChoreForm';
 import { PurchaseHistory, StarHistory, sourceOf } from '../../components/History';
+import { PracticeParent } from '../../components/PracticeReview';
+import { LEVELS } from '../../practice/levels';
 import { Photo } from '../../components/photos';
 import { choreStreak, completionFor, isOnDay, repeatLabel } from '../../lib/chores';
 import { resolveWishes } from '../../lib/wish';
@@ -16,7 +18,7 @@ import { points, secondsForAssignment } from '../../lib/stats';
 import { dueLabel, fmtDuration, todayStr, urgency } from '../../lib/dates';
 import { SizeStars } from '../kid/AssignmentCard';
 
-type Tab = 'overview' | 'homework' | 'chores' | 'history' | 'settings';
+type Tab = 'overview' | 'homework' | 'chores' | 'practice' | 'history' | 'settings';
 
 export function KidDetail({ kid: initial, names, twoWallets, onBack }: { kid: Kid; names: Record<string, string>; twoWallets: boolean; onBack: () => void }) {
   const [kid, setKid] = useState(initial);
@@ -83,6 +85,7 @@ export function KidDetail({ kid: initial, names, twoWallets, onBack }: { kid: Ki
             <button className={tab === 'overview' ? 'on' : ''} onClick={() => setTab('overview')}>📊 Progress</button>
             <button className={tab === 'homework' ? 'on' : ''} onClick={() => setTab('homework')}>📚 Homework</button>
             <button className={tab === 'chores' ? 'on' : ''} onClick={() => setTab('chores')}>🧹 Chores</button>
+            <button className={tab === 'practice' ? 'on' : ''} onClick={() => setTab('practice')}>🧮 Practice</button>
             <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>🧾 History</button>
             <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>⚙️ Settings</button>
           </div>
@@ -160,6 +163,7 @@ export function KidDetail({ kid: initial, names, twoWallets, onBack }: { kid: Ki
             </>
           )}
 
+          {tab === 'practice' && <PracticeParent kid={kid} onLevel={() => setTab('settings')} />}
           {tab === 'settings' && <KidSettingsParent kid={kid} setKid={setKid} subjects={subjects} reload={load} onDeleted={onBack} />}
         </div>
       </main>
@@ -253,6 +257,20 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
       <section className="card">
         <h2>📚 Subjects</h2>
         <SubjectManager kidId={kid.id} subjects={subjects} onChange={reload} />
+      </section>
+
+      <section className="card">
+        <h2>🧮 Math practice level</h2>
+        <p className="muted small">{kid.name} only sees practice for this level.</p>
+        <div className="level-pick">
+          {[{ id: null as string | null, name: 'Off', emoji: '⏸️' }, ...LEVELS].map((l) => (
+            <button key={l.id ?? 'off'} className={`repeat-opt ${(kid.math_level ?? null) === l.id ? 'on' : ''}`} disabled={busy}
+              onClick={() => run(async () => { await api.setMathLevel(kid.id, l.id); setKid({ ...kid, math_level: l.id }); }, l.id ? `Math level: ${l.name}` : 'Practice turned off')}>
+              <b>{l.emoji} {l.name}</b>
+              {'topics' in l && <small>{l.topics.map((t) => t.name).join(', ')}</small>}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="card">

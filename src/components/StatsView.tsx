@@ -60,13 +60,13 @@ export function StatsView({
 
   // Stars by where they came from, and chore numbers
   const since = addDays(today, -range + 1);
-  const earned = { homework: 0, chore: 0, grownup: 0 };
+  const earned = { homework: 0, chore: 0, practice: 0, grownup: 0 };
   for (const e of ledger) {
     if (e.status !== 'approved' || e.amount <= 0 || dayOf(e.created_at) < since) continue;
     const src = sourceOf(e);
     if (src !== 'shop') earned[src] += e.amount;
   }
-  const earnedTotal = earned.homework + earned.chore + earned.grownup;
+  const earnedTotal = earned.homework + earned.chore + earned.practice + earned.grownup;
   const choreChart = Array.from({ length: range }, (_, i) => {
     const d = addDays(today, i - range + 1);
     const lbl = range === 7 ? weekdayShort(d) : range === 14 ? weekdayShort(d).slice(0, 2) : String(parseDate(d).getDate());
@@ -114,11 +114,13 @@ export function StatsView({
           <div className="source-bar">
             {earned.homework > 0 && <div style={{ flex: earned.homework, background: '#4fa3ff' }} />}
             {earned.chore > 0 && <div style={{ flex: earned.chore, background: '#3fae5a' }} />}
+            {earned.practice > 0 && <div style={{ flex: earned.practice, background: '#7c5cff' }} />}
             {earned.grownup > 0 && <div style={{ flex: earned.grownup, background: '#ffb703' }} />}
           </div>
           <div className="source-legend">
             <span><i style={{ background: '#4fa3ff' }} />📚 Homework <b>{earned.homework}</b></span>
             <span><i style={{ background: '#3fae5a' }} />🧹 Chores <b>{earned.chore}</b></span>
+            {earned.practice > 0 && <span><i style={{ background: '#7c5cff' }} />🧮 Practice <b>{earned.practice}</b></span>}
             {earned.grownup > 0 && <span><i style={{ background: '#ffb703' }} />💛 Bonus <b>{earned.grownup}</b></span>}
           </div>
         </div>

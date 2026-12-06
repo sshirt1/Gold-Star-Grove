@@ -8,6 +8,7 @@ import { Chores } from './Chores';
 import { AvatarStudio } from './AvatarStudio';
 import { Shop } from './Shop';
 import { KidSettings } from './KidSettings';
+import { Practice } from './Practice';
 import { AssignmentDetail } from './AssignmentDetail';
 import { AssignmentForm } from '../../components/AssignmentForm';
 import { StatsView } from '../../components/StatsView';
@@ -21,7 +22,7 @@ import { fmtClock } from '../../lib/dates';
 import { bigCelebration, setSoundEnabled, sounds } from '../../lib/fx';
 import type { Kid } from '../../lib/types';
 
-type Tab = 'today' | 'subjects' | 'chores' | 'avatar' | 'shop' | 'stats' | 'settings';
+type Tab = 'today' | 'subjects' | 'chores' | 'practice' | 'avatar' | 'shop' | 'stats' | 'settings';
 
 export function KidApp({ kid, mode, exit }: { kid: Kid; mode: 'family' | 'own'; exit: () => void }) {
   return (
@@ -96,9 +97,9 @@ function KidShell() {
   const tabs: { id: Tab; label: string; icon: string }[] = [
     { id: 'today', label: 'Homework', icon: '📚' },
     { id: 'chores', label: 'Chores', icon: '🧹' },
+    { id: 'practice', label: 'Practice', icon: '🧮' },
     { id: 'avatar', label: 'Avatar', icon: '🧑‍🎤' },
     { id: 'shop', label: 'Shop', icon: '🛍️' },
-    { id: 'stats', label: 'Progress', icon: '📊' },
   ];
 
   if (error) {
@@ -140,15 +141,17 @@ function KidShell() {
           <div className="loading"><div className="spinner" />Loading…</div>
         ) : (
           <>
-            {(tab === 'today' || tab === 'subjects') && (
+            {(tab === 'today' || tab === 'subjects' || tab === 'stats') && (
               <div className="seg hw-toggle">
                 <button className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>🏠 Today</button>
-                <button className={tab === 'subjects' ? 'on' : ''} onClick={() => setTab('subjects')}>📚 By subject</button>
+                <button className={tab === 'subjects' ? 'on' : ''} onClick={() => setTab('subjects')}>📚 Subjects</button>
+                <button className={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>📊 Progress</button>
               </div>
             )}
             {tab === 'today' && <Today onOpen={(a) => setOpenId(a.id)} onAdd={() => setAdding({})} onGoShop={() => setTab('shop')} onGoChores={() => setTab('chores')} />}
             {tab === 'subjects' && <Subjects onOpen={(a) => setOpenId(a.id)} onAdd={(sid) => setAdding({ subjectId: sid })} />}
             {tab === 'chores' && <Chores />}
+            {tab === 'practice' && <Practice />}
             {tab === 'avatar' && <AvatarStudio />}
             {tab === 'shop' && <Shop />}
             {tab === 'stats' && (
@@ -164,7 +167,7 @@ function KidShell() {
 
       <nav className="tabbar">
         {tabs.map((t) => (
-          <button key={t.id} className={tab === t.id || (t.id === 'today' && tab === 'subjects') ? 'on' : ''} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }}>
+          <button key={t.id} className={tab === t.id || (t.id === 'today' && (tab === 'subjects' || tab === 'stats')) ? 'on' : ''} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }}>
             <span className="tab-icon">{t.icon}</span>
             <span className="tab-label">{t.label}</span>
           </button>
