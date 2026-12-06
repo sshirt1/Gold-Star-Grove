@@ -599,3 +599,10 @@ input[type='checkbox'] { width: auto; }
 .prize-card .prize-noimg { aspect-ratio: 4 / 3; border-radius: 16px; background: linear-gradient(135deg, #fff4c7, #ffe3ee); display: flex; align-items: center; justify-content: center; font-size: 64px; }
 .prize-card.is-goal { box-shadow: 0 0 0 3px #ff8cc6, var(--shadow); }
 .photo-hint { background: #f6f3ff; border-radius: 14px; padding: 10px; }
+.metal-row { margin-top: 8px; align-items: center; }
+.swatch.metal { display: grid; place-items: center; font-size: 13px; }
+.swatch.metal.locked { opacity: .75; }
+.swatch.metal.big { width: 48px; height: 48px; display: inline-block; }
+.metal-pack { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.metal-pack .swatches { flex-shrink: 0; gap: 4px; width: 76px; }
+.metal-pack .swatch { width: 34px; height: 34px; }

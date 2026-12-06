@@ -1,7 +1,39 @@
 import type { ReactNode } from 'react';
 
 /** Lighten (amt > 0) or darken (amt < 0) a hex color. */
+/** Metallic colors: stored as 'metal:<name>', drawn with a shiny gradient. */
+export const METALS: Record<string, { name: string; base: string; stops: string[] }> = {
+  gold: { name: 'Gold', base: '#d4a017', stops: ['#fff3b0', '#f5c842', '#b8860b', '#ffe680', '#a8780a'] },
+  silver: { name: 'Silver', base: '#a8adb5', stops: ['#ffffff', '#d5d9de', '#8e959e', '#eef0f3', '#7d838c'] },
+  bronze: { name: 'Bronze', base: '#b0703a', stops: ['#f6c28b', '#cd7f32', '#8a4f1d', '#e8a465', '#7a4318'] },
+  rosegold: { name: 'Rose gold', base: '#d8958a', stops: ['#ffe1dc', '#e8a598', '#b76e64', '#f7c6bd', '#a65f56'] },
+};
+export const METAL_COLORS = Object.keys(METALS).map((k) => `metal:${k}`);
+export const METAL_PACK = 'pack:metallic';
+export const METAL_PACK_PRICE = 75;
+const metalName = (c: string) => c.match(/^metal:([a-z]+)$/)?.[1] || c.match(/#m-([a-z]+)-/)?.[1];
+export const isMetal = (c?: string) => !!c && !!metalName(c) && !!METALS[metalName(c)!];
+/** CSS background for a swatch (works for hex and metal colors). */
+export const swatchBg = (c: string) => {
+  const m = isMetal(c) ? METALS[metalName(c)!] : null;
+  return m ? `linear-gradient(135deg, ${m.stops.join(', ')})` : c;
+};
+/** SVG paint for a color; metals point at the gradient defs in that avatar. */
+export const paint = (c: string, uid: string) => (isMetal(c) ? `url(#m-${metalName(c)}-${uid})` : c);
+export function MetalDefs({ uid }: { uid: string }) {
+  return (
+    <defs>
+      {Object.entries(METALS).map(([k, m]) => (
+        <linearGradient key={k} id={`m-${k}-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          {m.stops.map((s, i) => <stop key={i} offset={i / (m.stops.length - 1)} stopColor={s} />)}
+        </linearGradient>
+      ))}
+    </defs>
+  );
+}
+
 export function shade(hex: string, amt: number) {
+  if (isMetal(hex)) hex = METALS[metalName(hex)!].base;
   const h = hex.replace('#', '');
   const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
   let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

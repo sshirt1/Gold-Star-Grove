@@ -21,6 +21,7 @@ export function purchaseName(e: LedgerEntry) {
   if (e.kind !== 'purchase') return e.reason.replace(/^Prize: /, '');
   const id = e.reason.replace(/^Bought /, '');
   if (id.startsWith('bg:')) return `${bgById(id.slice(3)).name} background`;
+  if (id === 'pack:metallic') return 'Metallic colors';
   const it = itemById(id);
   return it ? it.name : id;
 }

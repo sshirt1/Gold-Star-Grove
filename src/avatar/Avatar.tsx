@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { withDefaults, type AvatarConfig } from './types';
-import { shade, INK, GOLD, GOLD_D, Pair, star, heart, TORSO, Sleeves } from './kit';
+import { shade, INK, GOLD, GOLD_D, Pair, star, heart, TORSO, Sleeves, isMetal, paint, MetalDefs } from './kit';
 import * as X from './extras';
 
 export { shade };
@@ -880,6 +880,8 @@ export function Avatar({
   const viewBox = headOnly ? '40 10 120 120' : '0 0 200 260';
   const height = headOnly ? size : (size * 260) / 200;
   const isDress = c.top === 'dress' || c.top === 'gown';
+  const metal = [c.hairColor, c.topColor, c.bottomColor, c.shoesColor, c.hatColor, c.backColor].some(isMetal);
+  for (const f of ['hairColor', 'topColor', 'bottomColor', 'shoesColor', 'hatColor', 'backColor'] as const) c[f] = paint(c[f], uid);
 
   return (
     <svg
@@ -891,6 +893,7 @@ export function Avatar({
       role="img"
       aria-label="Avatar"
     >
+      {metal && <MetalDefs uid={uid} />}
       {!headOnly && <BackItem type={c.back} color={c.backColor} />}
       <HairBack type={c.hair} color={c.hairColor} />
 

@@ -7,6 +7,7 @@ import {
   ITEMS, CLOTH_COLORS, EYE_COLORS, HAIR_COLORS, SKIN_TONES, unlockText, type Item, type Slot,
 } from '../../avatar/catalog';
 import { Sheet, useAction } from '../../components/ui';
+import { METAL_COLORS, METAL_PACK, METAL_PACK_PRICE, METALS, swatchBg } from '../../avatar/kit';
 import { points } from '../../lib/stats';
 import { burst, sounds } from '../../lib/fx';
 
@@ -35,6 +36,8 @@ export function AvatarStudio() {
   const [draft, setDraft] = useState<AvatarConfig>(saved);
   const [cat, setCat] = useState('hair');
   const [locked, setLocked] = useState<Item | null>(null);
+  const [metalInfo, setMetalInfo] = useState(false);
+  const hasMetal = owned.has(METAL_PACK);
   const { stars: balance } = points(ledger, twoWallets);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const c = CATS.find((x) => x.id === cat)!;
@@ -108,6 +111,16 @@ export function AvatarStudio() {
                   onClick={() => set({ [col.field]: hex } as Partial<AvatarConfig>)} aria-label={hex} />
               ))}
             </div>
+            {col.field !== 'skin' && col.field !== 'eyeColor' && (
+              <div className="swatches metal-row">
+                {METAL_COLORS.map((m) => (
+                  <button key={m} className={`swatch metal ${draft[col.field] === m ? 'on' : ''} ${hasMetal ? '' : 'locked'}`} style={{ background: swatchBg(m) }}
+                    title={METALS[m.slice(6)].name} aria-label={METALS[m.slice(6)].name}
+                    onClick={() => hasMetal ? set({ [col.field]: m } as Partial<AvatarConfig>) : setMetalInfo(true)}>{hasMetal ? '' : '🔒'}</button>
+                ))}
+                <span className="muted small">✨ Metallic{hasMetal ? '' : ' (Shop)'}</span>
+              </div>
+            )}
           </div>
         ))}
         {cat === 'face' && (
@@ -162,6 +175,25 @@ export function AvatarStudio() {
             )}
           </div>
         )}
+      </Sheet>
+
+      <Sheet open={metalInfo} onClose={() => setMetalInfo(false)} title="✨ Metallic colors">
+        <div className="center">
+          <div className="swatches" style={{ justifyContent: 'center' }}>
+            {METAL_COLORS.map((m) => <span key={m} className="swatch metal big" style={{ background: swatchBg(m) }} />)}
+          </div>
+          <p>Gold, silver, bronze and rose gold for hair, clothes, shoes, hats and wings.</p>
+          {balance >= METAL_PACK_PRICE ? (
+            <button className="btn btn-gold btn-lg" disabled={busy} onClick={() => run(async () => {
+              await api.buyItem(kid.id, METAL_PACK, METAL_PACK_PRICE);
+              sounds.coin(); burst(0.5, 0.5);
+              await reload(['ledger', 'owned']);
+              setMetalInfo(false);
+            }, 'Shiny! Tap a metallic color to try it.')}>Buy for ★ {METAL_PACK_PRICE}</button>
+          ) : (
+            <p>It costs <b>★ {METAL_PACK_PRICE}</b>. You need <b>{METAL_PACK_PRICE - balance}</b> more stars.</p>
+          )}
+        </div>
       </Sheet>
     </div>
   );

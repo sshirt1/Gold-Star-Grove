@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useKid } from './KidContext';
 import * as api from '../../lib/api';
+import { METAL_COLORS, METAL_PACK, METAL_PACK_PRICE, swatchBg } from '../../avatar/kit';
 import { ITEMS, itemById, meetsUnlock, unlockText, SLOT_FIELD, type Item, type Progress } from '../../avatar/catalog';
 import { Avatar } from '../../avatar/Avatar';
 import { withDefaults } from '../../avatar/types';
@@ -152,6 +153,20 @@ export function Shop() {
               <button key={x.id} className={`chip ${filter === x.id ? 'chip-on' : ''}`} onClick={() => setFilter(x.id)}>{x.label}</button>
             ))}
           </div>
+          {['all', 'hair', 'clothes', 'hats', 'back'].includes(filter) && (
+            <div className={`card metal-pack ${owned.has(METAL_PACK) ? 'owned' : ''}`}>
+              <div className="swatches">{METAL_COLORS.map((m) => <span key={m} className="swatch metal" style={{ background: swatchBg(m) }} />)}</div>
+              <div className="grow">
+                <b>✨ Metallic colors</b>
+                <div className="muted small">Gold, silver, bronze & rose gold for hair, clothes, shoes, hats and wings.</div>
+              </div>
+              {owned.has(METAL_PACK) ? <span className="muted small">✓ Yours! Pick them in Avatar.</span> : (
+                <button className={`btn btn-small ${balance >= METAL_PACK_PRICE ? 'btn-gold' : ''}`} disabled={balance < METAL_PACK_PRICE}
+                  onClick={() => setConfirm({ id: METAL_PACK, name: 'Metallic colors', cost: METAL_PACK_PRICE, kind: 'item',
+                    preview: <Avatar config={{ ...avatar, hairColor: 'metal:gold', topColor: 'metal:silver', shoesColor: 'metal:rosegold' }} size={110} /> })}>★ {METAL_PACK_PRICE}</button>
+              )}
+            </div>
+          )}
           {small.length > 0 && <h2 className="group-title">Little treats</h2>}
           <div className="shop-grid">{small.map(itemCard)}</div>
           {big.length > 0 && <h2 className="group-title">Big prizes — save up! 💰</h2>}
