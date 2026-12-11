@@ -6,6 +6,7 @@ import { DEFAULT_AVATAR } from '../../avatar/types';
 import { HAIR_COLORS, SKIN_TONES, CLOTH_COLORS } from '../../avatar/catalog';
 import { Empty, Sheet, useAction, useToast, cur, curName } from '../../components/ui';
 import { Photo, MultiPhotoInput, prizePhotos } from '../../components/photos';
+import { HebrewVoices } from '../../components/HebrewVoices';
 import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
@@ -83,7 +84,7 @@ export function ParentApp({
         {tab === 'kids' && <KidsTab kids={kids} familyId={familyId} onOpen={setSelKid} reload={load} />}
         {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} familyId={familyId} twoWallets={twoWallets} reload={load} />}
         {tab === 'account' && (
-          <AccountTab userId={userId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut} twoWallets={twoWallets}
+          <AccountTab userId={userId} familyId={familyId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut} twoWallets={twoWallets}
             onTwoWallets={(on) => run(async () => { await api.setTwoWallets(on); setTwoWalletsState(on); }, on ? 'Two wallets on: ⭐ Stars + 💵 Prize Bucks' : 'One shared wallet')}
             onFamilyChange={async () => { await onFamilyChange(); await load(); }} />
         )}
@@ -302,8 +303,8 @@ function Activity({ kids, names }: { kids: Map<string, Kid>; names: Record<strin
   );
 }
 
-function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange, twoWallets, onTwoWallets }: {
-  userId: string; email: string; hasKids: boolean; onSignOut: () => void; onFamilyChange: () => Promise<void>;
+function AccountTab({ userId, familyId, email, hasKids, onSignOut, onFamilyChange, twoWallets, onTwoWallets }: {
+  userId: string; familyId: string; email: string; hasKids: boolean; onSignOut: () => void; onFamilyChange: () => Promise<void>;
   twoWallets: boolean; onTwoWallets: (on: boolean) => void;
 }) {
   const [parents, setParents] = useState<FamilyParent[]>([]);
@@ -311,6 +312,7 @@ function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange, twoWall
   const [inviteEmail, setInviteEmail] = useState('');
   const [code, setCode] = useState('');
   const [joinCode, setJoinCode] = useState('');
+  const [voices, setVoices] = useState(false);
   const { run, busy } = useAction();
   const load = useCallback(async () => {
     const ps = await api.familyParents();
@@ -390,6 +392,15 @@ function AccountTab({ userId, email, hasKids, onSignOut, onFamilyChange, twoWall
           ? 'Every task earns the same amount of both. Stars buy avatar items and backgrounds; Prize Bucks buy real prizes, so kids never have to choose between them.'
           : 'One shared wallet: avatar items and real prizes are bought with the same stars.'}</p>
       </div>
+
+      <div className="card">
+        <h3>🎙️ Hebrew voices</h3>
+        <p className="muted small">Record your own voice for Hebrew words. Kids with Hebrew turned on will hear you instead of the device voice.</p>
+        <button className="btn" onClick={() => setVoices(true)}>🎙️ Record Hebrew words</button>
+      </div>
+      <Sheet open={voices} onClose={() => setVoices(false)} title="🎙️ Hebrew voices">
+        {voices && <HebrewVoices familyId={familyId} userId={userId} />}
+      </Sheet>
 
       <div className="card">
         <h3>How it works</h3>

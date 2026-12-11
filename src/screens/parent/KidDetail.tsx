@@ -274,6 +274,19 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
       </section>
 
       <section className="card">
+        <h2>🇮🇱 Hebrew</h2>
+        <label className="toggle"><input type="checkbox" checked={!!kid.hebrew} disabled={busy}
+          onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { hebrew: on }); setKid({ ...kid, hebrew: on }); }, on ? 'Hebrew turned on' : 'Hebrew turned off'); }} />
+          <span>Hebrew practice for {kid.name}</span></label>
+        {kid.hebrew && (
+          <label className="toggle"><input type="checkbox" checked={kid.hebrew_translit !== false} disabled={busy}
+            onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { hebrew_translit: on }); setKid({ ...kid, hebrew_translit: on }); }, 'Saved'); }} />
+            <span>Show sound-it-out spelling (e.g. כֶּלֶב “KE-lev”)</span></label>
+        )}
+        <p className="muted small">Colors, numbers, animals, home, food, body &amp; clothes, family &amp; greetings and the aleph-bet, each with Easy, Medium and Hard. Record your own voice in Account → 🎙️ Hebrew voices.</p>
+      </section>
+
+      <section className="card">
         <h2>🔢 PIN for the family device</h2>
         <p className="muted small">{hasPin ? 'A PIN is set.' : 'No PIN. Anyone can open this profile on the family device.'}</p>
         <div className="row">

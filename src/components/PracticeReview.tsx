@@ -6,6 +6,7 @@ import type { QuestionLog } from '../practice/types';
 import { PadView } from '../practice/ScratchPad';
 import { sameValue } from '../practice/num';
 import { Empty, Sheet } from './ui';
+import { DIFFS, HE_CATEGORIES } from '../practice/hebrew';
 import { fmtDuration, niceDate, fmtTime } from '../lib/dates';
 
 const HINT_LABEL = ['No hints', 'Used hint 1', 'Used step boxes', 'Shown the answer'];
@@ -46,6 +47,25 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
         )}
       </section>
 
+      {kid.hebrew && (
+        <section className="card">
+          <h2>🇮🇱 Hebrew</h2>
+          <div className="practice-topics">
+            {HE_CATEGORIES.map((c) => {
+              const mine = (list || []).filter((a) => a.topic === c.id);
+              return (
+                <div key={c.id} className="pt-row">
+                  <span className={c.kind === 'letters' ? 'he' : ''}>{c.emoji}</span>
+                  <span className="grow"><b>{c.name}</b><span className="muted small"> · {mine.length} quiz{mine.length === 1 ? '' : 'zes'}</span></span>
+                  <span>{DIFFS.map((d) => <span key={d.id} title={d.name} style={{ opacity: medals.some((x) => x.topic === c.id && x.medal === d.medal) ? 1 : 0.18 }}>{MEDAL_EMOJI[d.medal]}</span>)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="muted small">🥉 passed Easy · 🥈 passed Medium · 🥇 passed Hard</p>
+        </section>
+      )}
+
       <section className="card">
         <h2>Quizzes</h2>
         {list === null && <p className="muted">Loading…</p>}
@@ -54,7 +74,7 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
           <button key={a.id} className="quiz-row" onClick={() => setOpen(a)}>
             <span className={`score-pill ${a.passed ? 'pass' : ''}`}>{a.score}/{a.total}</span>
             <span className="grow">
-              <b>{topicName(a.topic)}</b>{a.mode === 'challenge' && ' 🏆'}
+              <b>{topicName(a.topic)}</b>{a.mode === 'challenge' && ' 🏆'}{a.difficulty && <span className="tag">{a.difficulty}</span>}
               <span className="muted small"> · {niceDate(a.done_on)} {fmtTime(a.created_at)} · {fmtDuration(a.seconds)}</span>
             </span>
             <span className="muted">›</span>
@@ -73,13 +93,15 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
   const [full, setFull] = useState<PracticeAttempt | null>(null);
   useEffect(() => { api.getPracticeAttempt(attempt.id).then(setFull).catch(() => setFull(attempt)); }, [attempt]);
   if (!full) return <p className="muted">Loading…</p>;
-  const qs = ((full.details as { questions?: QuestionLog[] })?.questions) || [];
+  const det = full.details as { questions?: QuestionLog[]; kind?: string } | undefined;
+  const qs = det?.questions || [];
+  const lang = det?.kind === 'hebrew';
   const firstTry = qs.filter((q) => q.correct && q.hints === 0).length;
   return (
     <div className="form">
       <p className="muted small">
         {attempt.mode === 'challenge' ? '🏆 Challenge · ' : ''}{attempt.passed ? '✅ Passed' : 'Not passed yet'} · {fmtDuration(attempt.seconds)} ·
-        {' '}{firstTry} right on the first try, {attempt.score - firstTry} after a hint
+        {' '}{lang ? `${attempt.score} right on the first try (${Math.ceil(attempt.total * 0.8)} needed)` : `${firstTry} right on the first try, ${attempt.score - firstTry} after a hint`}
       </p>
       {qs.map((q, i) => (
         <div key={i} className={`review-q ${q.correct ? '' : 'miss'}`}>
@@ -95,7 +117,7 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
             })}
             {!q.tries.length && <span className="muted small">no answer</span>}
           </div>
-          <div className="muted small">Answer: <b>{q.answer}</b> · {HINT_LABEL[q.hints] || ''}</div>
+          <div className="muted small">Answer: <b>{q.answer}</b> · {lang ? (q.hints === 0 ? 'First try' : q.hints === 1 ? 'Second try' : 'Shown the answer') : HINT_LABEL[q.hints] || ''}</div>
           {q.steps && (
             <div className="muted small">
               Steps: {q.steps.map((s, k) => <div key={k}>• {s.label} → {s.got.join(', ') || '—'} {s.got.some((g) => g === s.answer || sameValue(g, s.answer)) ? '✓' : `(it’s ${s.answer})`}</div>)}

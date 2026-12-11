@@ -20,6 +20,8 @@ export interface Kid {
   avatar: Partial<AvatarConfig>;
   theme: Theme;
   math_level?: string | null;
+  hebrew?: boolean;
+  hebrew_translit?: boolean;
   created_at: string;
 }
 
@@ -179,6 +181,7 @@ export interface PracticeAttempt {
   level: string;
   topic: string;
   mode: 'quiz' | 'challenge';
+  difficulty?: string | null;
   score: number;
   total: number;
   passed: boolean;
@@ -187,6 +190,9 @@ export interface PracticeAttempt {
   done_on: string;
   created_at: string;
 }
+
+export interface PracticeLearned { kid_id: string; topic: string; difficulty: string; done_at: string }
+export interface VoiceRecording { family_id: string; word_key: string; path: string; updated_at: string }
 
 export interface PracticeMedal { kid_id: string; topic: string; medal: 'bronze' | 'silver' | 'gold'; earned_at: string }
 

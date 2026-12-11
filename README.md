@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) and then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice). All three are safe to run again later; v2.sql and v3.sql only add things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew). All are safe to run again later; v2–v4 only add things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -76,3 +76,21 @@ Rollback: the V1 code is commit `3f33a55`. Redeploying it works with the V2 data
 - **Progress** moved to a toggle on the Homework screen.
 
 Rollback: the V2 code is commit `9e70f4a`. Redeploying it works with the V3 database too (it shows one balance).
+
+## Version 4: Hebrew
+
+- **Turn it on per kid:** Parent mode → Kids → (kid) → ⚙️ Settings → 🇮🇱 Hebrew. You can also hide the sound-it-out spelling (כֶּלֶב “KE-lev”).
+- In the kid's **Practice** tab, a 🧮 Math | 🇮🇱 Hebrew switch appears when both are on.
+- **8 categories, 138 words** (Modern Israeli Hebrew with nikud): colors, numbers, animals, home & things, food & drinks, body & clothes, family & greetings, and the aleph-bet.
+- **👂 Hear & Learn** flashcards say each word first (2 ★ the first time a kid hears all the words in a level).
+- **Quizzes (15 questions, pass = 12)**, Easy / Medium / Hard, open anytime:
+  - Easy: a small set of words, 3 choices: hear a word → tap its picture, or see a picture → tap the word.
+  - Medium: all the words, 4 choices, plus hear a word → tap the written word.
+  - Hard: read the Hebrew (no sound, no English spelling) → tap the picture; aleph-bet: “which picture starts with this letter?”
+  - A miss gives one more try (and repeats the word), then shows the answer. Only first-try answers count.
+- **Stars:** first pass of a level = its medal only (🥉 Easy +10, 🥈 Medium +15, 🥇 Hard +25). After that, +10 per pass, up to 3 star quizzes per category per day. All need parent approval.
+- **🎙️ Your voice:** Parent mode → Account → 🎙️ Hebrew voices. Record any word (up to 4 seconds); kids hear your recording instead of the device's Hebrew voice. Recordings are shared by the family.
+- Parents can review every Hebrew quiz in Kids → 🧮 Practice.
+
+Rollback: the V3 code is commit `5c64648`. Redeploying it works with the V4 database too (Hebrew just won't show).
+

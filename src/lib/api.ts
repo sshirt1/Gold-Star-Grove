@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { supabase, SUPABASE_URL, SUPABASE_KEY, kidEmail } from './supabase';
 import type {
   Assignment, Chore, ChoreCompletion, ChoreResult, CompleteResult, FamilyParent, Kid, LedgerEntry, PendingEntry,
-  PracticeAttempt, PracticeMedal, PracticeResult, PrizeRequest, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
+  PracticeAttempt, PracticeLearned, PracticeMedal, VoiceRecording, PracticeResult, PrizeRequest, Redemption, Reward, Size, Step, Subject, Theme, TimeSession,
 } from './types';
 import type { AvatarConfig } from '../avatar/types';
 import { addDays, todayStr } from './dates';
@@ -498,7 +498,7 @@ export async function setMathLevel(kidId: string, level: string | null) {
 export async function listPractice(kidId: string, sinceDays = 365): Promise<PracticeAttempt[]> {
   const since = new Date(Date.now() - sinceDays * 86400000).toISOString();
   return check(
-    await supabase.from('practice_attempts').select('id, kid_id, level, topic, mode, score, total, passed, seconds, done_on, created_at')
+    await supabase.from('practice_attempts').select('id, kid_id, level, topic, mode, difficulty, score, total, passed, seconds, done_on, created_at')
       .eq('kid_id', kidId).gte('created_at', since).order('created_at', { ascending: false }),
   );
 }
@@ -527,4 +527,67 @@ export async function setRewardPhotos(rewardId: string, paths: string[]) {
 
 export async function getPrizeRequest(id: string): Promise<PrizeRequest> {
   return check(await supabase.from('prize_requests').select('*').eq('id', id).single());
+}
+
+// ---------------- Hebrew ----------------
+export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean }) {
+  check(await supabase.from('kids').update(patch).eq('id', kidId));
+}
+
+export async function listLearned(kidId: string): Promise<PracticeLearned[]> {
+  return check(await supabase.from('practice_learned').select('*').eq('kid_id', kidId));
+}
+
+/** Hear & Learn finished: returns stars awarded (2 the first time, else 0). */
+export async function finishLearn(kidId: string, topic: string, difficulty: string, topicName: string): Promise<number> {
+  return check(await supabase.rpc('finish_learn', { p_kid: kidId, p_topic: topic, p_difficulty: difficulty, p_topic_name: topicName }));
+}
+
+export async function finishLang(kidId: string, r: {
+  lang: string; topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown;
+}): Promise<PracticeResult> {
+  return check(await supabase.rpc('finish_lang', {
+    p_kid: kidId, p_lang: r.lang, p_topic: r.topic, p_difficulty: r.difficulty, p_score: r.score, p_total: r.total,
+    p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
+  }));
+}
+
+export async function listVoices(): Promise<VoiceRecording[]> {
+  return check(await supabase.from('voice_recordings').select('*'));
+}
+
+const voiceCache = new Map<string, { url: string; at: number }>();
+export async function voiceUrl(path: string): Promise<string | null> {
+  const hit = voiceCache.get(path);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.url;
+  const res = await supabase.storage.from('voices').createSignedUrl(path, 60 * 60 * 24);
+  const url = res.data?.signedUrl ?? null;
+  if (url) voiceCache.set(path, { url, at: Date.now() });
+  return url;
+}
+
+/** Saves a parent's recording of a word, replacing any older one. */
+export async function saveVoice(familyId: string, wordKey: string, blob: Blob, userId: string) {
+  const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
+  const path = `${familyId}/${wordKey.replace(/[^a-z0-9]+/gi, '-')}-${Date.now()}.${ext}`;
+  const up = await supabase.storage.from('voices').upload(path, blob, { contentType: blob.type || 'audio/webm' });
+  if (up.error) throw new Error(friendly(up.error.message));
+  const old = check(await supabase.from('voice_recordings').select('path').eq('family_id', familyId).eq('word_key', wordKey)) as { path: string }[];
+  check(await supabase.from('voice_recordings').upsert({ family_id: familyId, word_key: wordKey, path, recorded_by: userId, updated_at: new Date().toISOString() }));
+  if (old[0]?.path) await supabase.storage.from('voices').remove([old[0].path]);
+  return path;
+}
+
+export async function deleteVoice(familyId: string, wordKey: string, path: string) {
+  check(await supabase.from('voice_recordings').delete().eq('family_id', familyId).eq('word_key', wordKey));
+  await supabase.storage.from('voices').remove([path]);
+}
+
+/** Signed links for many recordings at once: path → url */
+export async function voiceUrls(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const res = await supabase.storage.from('voices').createSignedUrls(paths, 60 * 60 * 24);
+  const out: Record<string, string> = {};
+  for (const r of res.data || []) if (r.signedUrl && r.path) out[r.path] = r.signedUrl;
+  return out;
 }

@@ -10,6 +10,7 @@ import { ScratchPad, type Pad } from '../../practice/ScratchPad';
 import { Empty, ProgressBar, useAction } from '../../components/ui';
 import { bigCelebration, burst, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
+import { Hebrew } from './Hebrew';
 
 type View = { type: 'home' } | { type: 'lesson'; topic: Topic } | { type: 'quiz'; topic: Topic; mode: 'quiz' | 'challenge'; n: number };
 
@@ -23,23 +24,43 @@ export function say(text: string) {
   } catch { /* no voice available */ }
 }
 
+const SUBJECT_KEY = 'gsg-practice-subject';
+
 export function Practice() {
-  const { kid, practice, medals, ledger, reload } = useKid();
-  const [view, setView] = useState<View>({ type: 'home' });
+  const { kid, reload } = useKid();
   const level = levelById(kid.math_level);
-
+  const he = !!kid.hebrew;
+  const [subject, setSubject] = useState<'math' | 'hebrew'>(() => {
+    try { return (localStorage.getItem(SUBJECT_KEY) as 'math' | 'hebrew') || 'math'; } catch { return 'math'; }
+  });
   useEffect(() => { reload(['kid', 'practice']); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
+  const pickSubject = (x: 'math' | 'hebrew') => { setSubject(x); try { localStorage.setItem(SUBJECT_KEY, x); } catch { /* private mode */ } };
 
-  if (!level) {
+  if (!level && !he) {
     return (
       <div className="screen">
         <Empty emoji="🧮" title="Practice is almost ready!">
-          <p>Ask a grown-up to pick your math level. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
+          <p>Ask a grown-up to turn on math or Hebrew practice for you. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
         </Empty>
       </div>
     );
   }
+  const shown = !level ? 'hebrew' : !he ? 'math' : subject;
+  const seg = level && he ? (
+    <div className="seg subject-seg">
+      <button className={shown === 'math' ? 'on' : ''} onClick={() => pickSubject('math')}>🧮 Math</button>
+      <button className={shown === 'hebrew' ? 'on' : ''} onClick={() => pickSubject('hebrew')}>🇮🇱 Hebrew</button>
+    </div>
+  ) : null;
+  if (shown === 'hebrew') return <Hebrew seg={seg} />;
+  return <MathPractice level={level!} seg={seg} />;
+}
+
+function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
+  const { practice, medals, ledger } = useKid();
+  const [view, setView] = useState<View>({ type: 'home' });
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
+
   if (view.type === 'lesson') return <LessonView level={level} topic={view.topic} onBack={() => setView({ type: 'home' })} onQuiz={() => setView({ type: 'quiz', topic: view.topic, mode: 'quiz', n: 0 })} />;
   if (view.type === 'quiz') return <QuizView key={`${view.topic.id}-${view.mode}-${view.n}`} level={level} topic={view.topic} mode={view.mode} onBack={() => setView({ type: 'home' })} onAgain={() => setView({ ...view, n: view.n + 1 })} />;
 
@@ -48,6 +69,7 @@ export function Practice() {
 
   return (
     <div className="screen">
+      {seg}
       <div className="hero card practice-hero">
         <div className="hero-text">
           <p className="muted">{level.emoji} {level.name} math</p>
@@ -55,7 +77,7 @@ export function Practice() {
           <p className="muted small">Learn a trick, then try a quiz. Every right answer earns a star!</p>
         </div>
         <div className="medal-total">
-          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m).length}</span>)}
+          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-')).length}</span>)}
         </div>
       </div>
 
