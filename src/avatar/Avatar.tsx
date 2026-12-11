@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { EmotionFace, PoseArms, poseLayer, type Emotion, type Pose } from '../social/expressions';
 import { withDefaults, type AvatarConfig } from './types';
 import { shade, INK, GOLD, GOLD_D, Pair, star, heart, TORSO, Sleeves, isMetal, paint, MetalDefs } from './kit';
 import * as X from './extras';
@@ -866,13 +867,17 @@ function Pet({ type }: { type: string }) {
 // The avatar
 // ---------------------------------------------------------------------------
 export function Avatar({
-  config, size = 200, headOnly = false, className, bounce = false,
+  config, size = 200, headOnly = false, className, bounce = false, emotion, pose = 'down',
 }: {
   config?: Partial<AvatarConfig> | null;
   size?: number;
   headOnly?: boolean;
   className?: string;
   bounce?: boolean;
+  /** Social-skills scenes: an expressive face instead of the chosen eyes/brows/mouth. */
+  emotion?: Emotion;
+  /** Social-skills scenes: body language (arm position). */
+  pose?: Pose;
 }) {
   const c = withDefaults(config);
   const uid = useId().replace(/:/g, '');
@@ -908,17 +913,18 @@ export function Avatar({
           <Shoe type={c.shoes} color={c.shoesColor} />
           <g transform="translate(200 0) scale(-1 1)"><Shoe type={c.shoes} color={c.shoesColor} /></g>
           {/* arms */}
-          <Pair>
+          {pose === 'down' && <Pair>
             <path d="M72 138 L58 184" stroke={skinD} strokeWidth={15} strokeLinecap="round" />
             <path d="M72 138 L58 184" stroke={c.skin} strokeWidth={11} strokeLinecap="round" />
-          </Pair>
+          </Pair>}
           <rect x={92} y={108} width={16} height={24} rx={6} fill={skinD} />
           <Top type={c.top} color={c.topColor} skin={c.skin} clipId={`clip${uid}`} />
           <BackItemFront type={c.back} color={c.backColor} />
-          <Bracelet type={c.bracelet} />
-          <Pair>
+          {pose === 'down' && <Bracelet type={c.bracelet} />}
+          {pose === 'down' && <Pair>
             <circle cx={57} cy={189} r={8} fill={c.skin} stroke={skinD} strokeWidth={2} />
-          </Pair>
+          </Pair>}
+          {pose !== 'down' && poseLayer(pose) === 'mid' && <PoseArms pose={pose} skin={c.skin} skinD={skinD} sleeve={c.topColor} />}
           <Necklace type={c.necklace} />
         </g>
       )}
@@ -937,14 +943,17 @@ export function Avatar({
           <circle cx={72} cy={98} r={1.2} fill={shade(c.skin, -0.4)} />
         </Pair>
       )}
-      <Eye type={c.eyes} color={c.eyeColor} side="l" />
-      <Eye type={c.eyes} color={c.eyeColor} side="r" />
-      <Brows type={c.brows} color={shade(c.hairColor, -0.15)} />
+      {emotion ? <EmotionFace emotion={emotion} eyeColor={c.eyeColor} browColor={shade(c.hairColor, -0.15)} /> : <>
+        <Eye type={c.eyes} color={c.eyeColor} side="l" />
+        <Eye type={c.eyes} color={c.eyeColor} side="r" />
+        <Brows type={c.brows} color={shade(c.hairColor, -0.15)} />
+      </>}
       <path d="M98 92 Q100 95 102 92" stroke={skinD} strokeWidth={2} fill="none" strokeLinecap="round" />
-      <Mouth type={c.mouth} />
+      {!emotion && <Mouth type={c.mouth} />}
       <HairFront type={c.hair} color={c.hairColor} />
       <Glasses type={c.glasses} clipId={`gclip${uid}`} />
       <Hat type={c.hat} color={c.hatColor} />
+      {!headOnly && pose !== 'down' && poseLayer(pose) === 'front' && <PoseArms pose={pose} skin={c.skin} skinD={skinD} sleeve={c.topColor} />}
       {!headOnly && <Pet type={c.pet} />}
     </svg>
   );

@@ -7,6 +7,8 @@ import { PadView } from '../practice/ScratchPad';
 import { sameValue } from '../practice/num';
 import { Empty, Sheet } from './ui';
 import { DIFFS, HE_CATEGORIES } from '../practice/hebrew';
+import { SOC_LEVELS, SOC_UNITS } from '../social/units';
+import type { SocLog } from '../screens/kid/Social';
 import { fmtDuration, niceDate, fmtTime } from '../lib/dates';
 
 const HINT_LABEL = ['No hints', 'Used hint 1', 'Used step boxes', 'Shown the answer'];
@@ -66,6 +68,25 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
         </section>
       )}
 
+      {kid.social && (
+        <section className="card">
+          <h2>🤝 Social skills</h2>
+          <div className="practice-topics">
+            {SOC_UNITS.map((u) => {
+              const mine = (list || []).filter((a) => a.topic === u.id);
+              return (
+                <div key={u.id} className="pt-row">
+                  <span>{u.emoji}</span>
+                  <span className="grow"><b>{u.step}. {u.name}</b><span className="muted small"> · {mine.length} quiz{mine.length === 1 ? '' : 'zes'}</span></span>
+                  <span>{SOC_LEVELS.map((d) => <span key={d.id} title={d.name} style={{ opacity: medals.some((x) => x.topic === u.id && x.medal === d.medal) ? 1 : 0.18 }}>{MEDAL_EMOJI[d.medal]}</span>)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="muted small">Open a social quiz below to read what {kid.name} wrote in her own words (✍️).</p>
+        </section>
+      )}
+
       <section className="card">
         <h2>Quizzes</h2>
         {list === null && <p className="muted">Loading…</p>}
@@ -93,7 +114,8 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
   const [full, setFull] = useState<PracticeAttempt | null>(null);
   useEffect(() => { api.getPracticeAttempt(attempt.id).then(setFull).catch(() => setFull(attempt)); }, [attempt]);
   if (!full) return <p className="muted">Loading…</p>;
-  const det = full.details as { questions?: QuestionLog[]; kind?: string } | undefined;
+  const det = full.details as { questions?: QuestionLog[]; kind?: string; items?: SocLog[] } | undefined;
+  if (det?.kind === 'social') return <SocialReview attempt={full} items={det.items || []} />;
   const qs = det?.questions || [];
   const lang = det?.kind === 'hebrew';
   const firstTry = qs.filter((q) => q.correct && q.hints === 0).length;
@@ -124,6 +146,43 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
             </div>
           )}
           {q.pad && <PadView pad={q.pad} width={280} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SocialReview({ attempt, items }: { attempt: PracticeAttempt; items: SocLog[] }) {
+  const wrote = items.filter((l) => l.kind !== 'choice').length;
+  return (
+    <div className="form">
+      <p className="muted small">
+        {attempt.passed ? '✅ Passed' : 'Not passed yet'} · {fmtDuration(attempt.seconds)} · {attempt.score} of {attempt.total} picked right on the first try ({Math.ceil(attempt.total * 0.8)} needed){wrote ? ` · ${wrote} written answer${wrote === 1 ? '' : 's'}` : ''}
+      </p>
+      {items.map((l, i) => (
+        <div key={i} className={`review-q ${l.kind !== 'choice' || l.correct ? '' : 'miss'}`}>
+          <div className="row-between">
+            <b>{i + 1}. {l.q}</b>
+            <span>{l.kind !== 'choice' ? '✍️' : l.correct ? '✅' : '🔸'}</span>
+          </div>
+          {l.story && <div className="muted small">{l.story}</div>}
+          {l.kind === 'choice' ? (
+            <>
+              <div className="soc-review-tries">
+                {(l.tries || []).map((t, k) => <div key={k} className={`try ${t === l.answer ? 'ok' : ''}`}>{t === l.answer ? '✓' : '✗'} {t}</div>)}
+              </div>
+              <div className="muted small">{l.correct ? 'First try' : (l.tries || []).includes(l.answer || '') ? 'Second try' : <>Shown the answer: <b>{l.answer}</b></>}</div>
+            </>
+          ) : (
+            <>
+              <div className="soc-typed">
+                {(l.typed || []).map((t, k) => <div key={k}>“{t}”</div>)}
+              </div>
+              <div className="muted small">
+                {l.matched?.length ? <>Said hers was like: {l.matched.map((m, k) => <div key={k}>• {m}</div>)}</> : 'Didn’t match any example — worth a chat!'}
+              </div>
+            </>
+          )}
         </div>
       ))}
     </div>

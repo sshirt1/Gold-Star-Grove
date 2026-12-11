@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit). All are safe to run again later; v2–v5 only add things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills). All are safe to run again later; v2–v6 only add things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -102,4 +102,17 @@ Rollback: the V3 code is commit `5c64648`. Redeploying it works with the V4 data
 - **Daily star limit per subject** — on top of 3 star quizzes per topic per day: each subject (math, Hebrew) pays full stars for the first 4 star quizzes of the day, half stars for the next 2, then no quiz stars until tomorrow. Medals always pay (once each). The Practice screen shows where the kid stands today.
 
 Rollback: the V4 code is commit `cb7dcbb`. Redeploying it works with the V5 database too (timers are ignored; the star limit stays because it lives in the database).
+
+## Version 6: social skills
+
+A third Practice subject for social language, built for about a 5th grader. A parent turns it on per kid: Parent mode → Kids → kid → ⚙️ Settings → 🤝 Social skills.
+
+- **8 units, in order:** Reading faces & bodies → Social detective (picture clues) → In her shoes (perspective taking, lots of siblings) → Problem solving (size of the problem, two ways to fix it) → Making friends (start with a compliment) → When friends say no → Talking & listening → Groups at school.
+- **Drawn cartoon scenes**, mostly from a girl's point of view (Lila, 10, with her sisters Ella and Rosie and her brother Max).
+- **Each unit** has a short lesson (strategy cards with a quick check) and Easy, Medium and Hard quizzes of 8 items. Easy is all pick-an-answer. Medium and Hard add 3 "type your own idea" items. After typing, she sees example answers and taps any that match hers.
+- **Scoring:** only pick-an-answer items count, first try only, and 80% passes. A wrong pick explains why and gives a second try.
+- **Stars** work like Hebrew: +2 per lesson; medals 🥉 +10 / 🥈 +15 / 🥇 +25, then +10 per pass; 3 star quizzes per unit per day; social has its own daily limit (4 full, then 2 half). Every star waits for parent approval.
+- **Parents** can read everything she typed, word for word: Kids → kid → 🧮 Practice → tap a social quiz.
+
+Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (the social switch is simply ignored).
 

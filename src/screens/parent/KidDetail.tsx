@@ -287,6 +287,14 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
       </section>
 
       <section className="card">
+        <h2>🤝 Social skills</h2>
+        <label className="toggle"><input type="checkbox" checked={!!kid.social} disabled={busy}
+          onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { social: on }); setKid({ ...kid, social: on }); }, on ? 'Social skills turned on' : 'Social skills turned off'); }} />
+          <span>Social skills practice for {kid.name}</span></label>
+        <p className="muted small">8 units, from reading faces to friendships and group work, each with a lesson and Easy, Medium and Hard quizzes. Picture scenes, mostly from a girl’s point of view, with lots of sibling situations. Typed answers show up in the 🧮 Practice tab for you to read.</p>
+      </section>
+
+      <section className="card">
         <h2>🔢 PIN for the family device</h2>
         <p className="muted small">{hasPin ? 'A PIN is set.' : 'No PIN. Anyone can open this profile on the family device.'}</p>
         <div className="row">

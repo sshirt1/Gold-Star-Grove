@@ -22,6 +22,8 @@ export interface Kid {
   math_level?: string | null;
   hebrew?: boolean;
   hebrew_translit?: boolean;
+  /** Social skills practice is on. */
+  social?: boolean;
   created_at: string;
 }
 

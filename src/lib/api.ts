@@ -530,7 +530,7 @@ export async function getPrizeRequest(id: string): Promise<PrizeRequest> {
 }
 
 // ---------------- Hebrew ----------------
-export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean }) {
+export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean; social?: boolean }) {
   check(await supabase.from('kids').update(patch).eq('id', kidId));
 }
 

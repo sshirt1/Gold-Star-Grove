@@ -11,6 +11,7 @@ import { Empty, ProgressBar, useAction } from '../../components/ui';
 import { bigCelebration, burst, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
 import { Hebrew } from './Hebrew';
+import { Social } from './Social';
 
 type View = { type: 'home' } | { type: 'lesson'; topic: Topic } | { type: 'quiz'; topic: Topic; mode: 'quiz' | 'challenge'; n: number };
 
@@ -25,34 +26,38 @@ export function say(text: string) {
 }
 
 const SUBJECT_KEY = 'gsg-practice-subject';
+type Subject = 'math' | 'hebrew' | 'social';
 
 export function Practice() {
   const { kid, reload } = useKid();
   const level = levelById(kid.math_level);
   const he = !!kid.hebrew;
-  const [subject, setSubject] = useState<'math' | 'hebrew'>(() => {
-    try { return (localStorage.getItem(SUBJECT_KEY) as 'math' | 'hebrew') || 'math'; } catch { return 'math'; }
+  const soc = !!kid.social;
+  const [subject, setSubject] = useState<Subject>(() => {
+    try { return (localStorage.getItem(SUBJECT_KEY) as Subject) || 'math'; } catch { return 'math'; }
   });
   useEffect(() => { reload(['kid', 'practice']); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const pickSubject = (x: 'math' | 'hebrew') => { setSubject(x); try { localStorage.setItem(SUBJECT_KEY, x); } catch { /* private mode */ } };
+  const pickSubject = (x: Subject) => { setSubject(x); try { localStorage.setItem(SUBJECT_KEY, x); } catch { /* private mode */ } };
 
-  if (!level && !he) {
+  const on: Subject[] = [...(level ? ['math' as const] : []), ...(he ? ['hebrew' as const] : []), ...(soc ? ['social' as const] : [])];
+  if (!on.length) {
     return (
       <div className="screen">
         <Empty emoji="🧮" title="Practice is almost ready!">
-          <p>Ask a grown-up to turn on math or Hebrew practice for you. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
+          <p>Ask a grown-up to turn on math, Hebrew or social skills practice for you. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
         </Empty>
       </div>
     );
   }
-  const shown = !level ? 'hebrew' : !he ? 'math' : subject;
-  const seg = level && he ? (
+  const shown: Subject = on.includes(subject) ? subject : on[0];
+  const LABEL: Record<Subject, string> = { math: '🧮 Math', hebrew: '🇮🇱 Hebrew', social: '🤝 Social' };
+  const seg = on.length > 1 ? (
     <div className="seg subject-seg">
-      <button className={shown === 'math' ? 'on' : ''} onClick={() => pickSubject('math')}>🧮 Math</button>
-      <button className={shown === 'hebrew' ? 'on' : ''} onClick={() => pickSubject('hebrew')}>🇮🇱 Hebrew</button>
+      {on.map((x) => <button key={x} className={shown === x ? 'on' : ''} onClick={() => pickSubject(x)}>{LABEL[x]}</button>)}
     </div>
   ) : null;
   if (shown === 'hebrew') return <Hebrew seg={seg} />;
+  if (shown === 'social') return <Social seg={seg} />;
   return <MathPractice level={level!} seg={seg} />;
 }
 
@@ -66,7 +71,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
 
   const today = todayStr();
   const earnedIds = new Set(ledger.filter((l) => l.practice_id && l.kind === 'earn').map((l) => l.practice_id));
-  const subj = subjectToday(practice.filter((a) => a.level !== 'he' && a.done_on === today && earnedIds.has(a.id)).length);
+  const subj = subjectToday(practice.filter((a) => a.level !== 'he' && a.level !== 'social' && a.done_on === today && earnedIds.has(a.id)).length);
 
   return (
     <div className="screen">
@@ -78,7 +83,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
           <p className="muted small">Learn a trick, then try a quiz. Every right answer earns a star!</p>
         </div>
         <div className="medal-total">
-          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-')).length}</span>)}
+          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-') && !x.topic.startsWith('soc-')).length}</span>)}
         </div>
       </div>
       <p className={`subject-today ${subj.rate === 0 ? 'done' : ''}`}>{subj.text}</p>

@@ -10,7 +10,7 @@ export type Source = 'homework' | 'chore' | 'practice' | 'shop' | 'grownup';
 export function sourceOf(e: LedgerEntry): Source {
   if (e.kind === 'purchase' || e.kind === 'reward' || e.kind === 'refund') return 'shop';
   if (e.chore_id || e.completion_id || e.reason.startsWith('Chore:') || e.reason === 'All chores done today!') return 'chore';
-  if (e.practice_id || e.reason.startsWith('Hebrew') || e.reason.startsWith('Practice:') || e.reason.startsWith('Quiz passed:') || / medal: /.test(e.reason)) return 'practice';
+  if (e.practice_id || e.reason.startsWith('Hebrew') || e.reason.startsWith('Finished the lesson') || e.reason.startsWith('Practice:') || e.reason.startsWith('Quiz passed:') || / medal: /.test(e.reason)) return 'practice';
   if (e.assignment_id) return 'homework';
   return e.kind === 'adjust' ? 'grownup' : 'homework';
 }
