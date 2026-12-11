@@ -9,6 +9,7 @@ import { Photo, MultiPhotoInput, prizePhotos } from '../../components/photos';
 import { HebrewVoices } from '../../components/HebrewVoices';
 import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
+import { PracticePreview } from './PracticePreview';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
 
 /** Join messages show once per app session, not every time Parent mode reopens. */
@@ -31,6 +32,7 @@ export function ParentApp({
   const [names, setNames] = useState<Record<string, string>>({});
   const [twoWallets, setTwoWalletsState] = useState(true);
   const [selKid, setSelKid] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [loading, setLoading] = useState(true);
   const { run, busy } = useAction();
   const toast = useToast();
@@ -53,6 +55,7 @@ export function ParentApp({
   const approvalCount = pending.length + requests.length + prizeReqs.length;
   const sel = selKid ? kidById.get(selKid) : null;
 
+  if (previewing) return <PracticePreview onExit={() => setPreviewing(false)} />;
   if (sel) return <KidDetail kid={sel} names={names} twoWallets={twoWallets} onBack={() => { setSelKid(null); run(load); }} />;
 
   return (
@@ -81,7 +84,7 @@ export function ParentApp({
           />
         )}
         {tab === 'activity' && <Activity kids={kidById} names={names} />}
-        {tab === 'kids' && <KidsTab kids={kids} familyId={familyId} onOpen={setSelKid} reload={load} />}
+        {tab === 'kids' && <KidsTab kids={kids} familyId={familyId} onOpen={setSelKid} reload={load} onPreview={() => setPreviewing(true)} />}
         {tab === 'prizes' && <PrizesTab rewards={rewards} kids={kids} familyId={familyId} twoWallets={twoWallets} reload={load} />}
         {tab === 'account' && (
           <AccountTab userId={userId} familyId={familyId} email={email} hasKids={kids.length > 0} onSignOut={onSignOut} twoWallets={twoWallets}
@@ -418,7 +421,7 @@ function AccountTab({ userId, familyId, email, hasKids, onSignOut, onFamilyChang
   );
 }
 
-function KidsTab({ kids, familyId, onOpen, reload }: { kids: Kid[]; familyId: string; onOpen: (id: string) => void; reload: () => Promise<void> }) {
+function KidsTab({ kids, familyId, onOpen, reload, onPreview }: { kids: Kid[]; familyId: string; onOpen: (id: string) => void; reload: () => Promise<void>; onPreview: () => void }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [pin, setPinV] = useState('');
@@ -472,6 +475,14 @@ function KidsTab({ kids, familyId, onOpen, reload }: { kids: Kid[]; familyId: st
       ) : (
         <button className="btn btn-primary btn-lg" onClick={() => setAdding(true)}>+ Add a kid</button>
       )}
+      <button className="card preview-card" onClick={onPreview}>
+        <span className="preview-card-emoji">👀</span>
+        <span className="grow">
+          <b>Preview practice</b>
+          <span className="muted small">Try any Math level, Hebrew or Social skills lesson and quiz, just like your kids see it. Nothing is saved.</span>
+        </span>
+        <span className="chev">›</span>
+      </button>
     </div>
   );
 }

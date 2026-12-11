@@ -12,6 +12,7 @@ import { bigCelebration, burst, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
 import { Hebrew } from './Hebrew';
 import { Social } from './Social';
+import { PreviewTools, starsNote } from './PreviewTools';
 
 type View = { type: 'home' } | { type: 'lesson'; topic: Topic } | { type: 'quiz'; topic: Topic; mode: 'quiz' | 'challenge'; n: number };
 
@@ -221,7 +222,7 @@ function makeSet(topic: Topic, ch: boolean, n: number) {
 }
 
 function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic: Topic; mode: 'quiz' | 'challenge'; onBack: () => void; onAgain: () => void }) {
-  const { kid, reload } = useKid();
+  const { kid, reload, preview } = useKid();
   const little = !!level.little;
   const typed = !little || !!level.keypad; // typed answers on a keypad (not the 0–10 buttons)
   const [problems] = useState(() => makeSet(topic, mode === 'challenge', level.n));
@@ -333,9 +334,9 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
     return () => window.removeEventListener('keydown', onKey);
   }, [type, enter, result, typed]);
 
-  const next = () => {
+  const next = (skipped = false) => {
     const log: QuestionLog = {
-      text: p.text, expr: p.expr, answer: p.answer, tries, hints, correct: counted,
+      text: p.text, expr: p.expr, answer: p.answer, tries, hints: skipped ? 3 : hints, correct: !skipped && counted,
       ...(p.steps && stage !== 'try1' && hints >= 2 ? { steps: p.steps.map((s, k) => ({ label: s.label, answer: s.answer, got: stepGot[k] || [] })) } : {}),
       ...(pad && pad.strokes.length ? { pad } : {}),
     };
@@ -374,7 +375,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
-              <p className="muted small">{stars} star{stars === 1 ? '' : 's'} waiting for a grown-up to approve.</p>
+              <p className="muted small">{starsNote(preview, stars)}</p>
             </div>
           )}
           {result.capped && <p className="muted small">You did {DAILY_CAP} star quizzes on this topic today, so this one is just for practice. Try another topic, or come back tomorrow!</p>}
@@ -408,6 +409,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
         <div className="grow"><ProgressBar value={(i + (stage === 'right' || stage === 'shown' ? 1 : 0)) / problems.length} /></div>
         <span className="muted small">{i + 1}/{problems.length}{mode === 'challenge' ? ' 🏆' : ''}</span>
       </div>
+      <PreviewTools key={i} answer={p.answer} onSkip={() => next(true)} done={busy} />
 
       <div className={`card quiz-card ${shake ? 'shake' : ''}`}>
         <ProblemView p={p} little={little} />
@@ -506,7 +508,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
         )
       )}
       {(stage === 'right' || stage === 'shown') && (
-        <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={next}>{i + 1 < problems.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>
+        <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < problems.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>
       )}
 
       {typed && (

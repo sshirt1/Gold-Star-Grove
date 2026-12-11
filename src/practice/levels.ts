@@ -6,7 +6,7 @@ import { HE_CATEGORIES } from './hebrew';
 import { SOC_UNITS } from '../social/units';
 
 export const LEVELS: Level[] = [
-  { id: 'k', name: 'Kindergarten', short: 'K', emoji: '🧸', n: 5, little: true, topics: K_TOPICS,
+  { id: 'k', name: 'Kindergarten', short: 'K', emoji: '🧸', n: 10, little: true, topics: K_TOPICS,
     soon: ['Counting to 100', 'Teen numbers', 'Measuring'] },
   { id: 'g1', name: '1st grade', short: '1st', emoji: '🎒', n: 10, little: true, keypad: true, topics: G1_TOPICS,
     soon: ['Measuring length', 'Shapes & halves', 'Adding to 100'] },

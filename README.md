@@ -109,10 +109,16 @@ A third Practice subject for social language, built for about a 5th grader. A pa
 
 - **8 units, in order:** Reading faces & bodies → Social detective (picture clues) → In her shoes (perspective taking, lots of siblings) → Problem solving (size of the problem, two ways to fix it) → Making friends (start with a compliment) → When friends say no → Talking & listening → Groups at school.
 - **Drawn cartoon scenes**, mostly from a girl's point of view (Lila, 10, with her sisters Ella and Rosie and her brother Max).
-- **Each unit** has a short lesson (strategy cards with a quick check) and Easy, Medium and Hard quizzes of 8 items. Easy is all pick-an-answer. Medium and Hard add 3 "type your own idea" items. After typing, she sees example answers and taps any that match hers.
+- **Each unit** has a short lesson (strategy cards with a quick check) and Easy, Medium and Hard quizzes of 10 items. Easy is all pick-an-answer. Medium and Hard have 7 pick-an-answer plus 3 "type your own idea" items. After typing, she sees example answers and taps any that match hers.
 - **Scoring:** only pick-an-answer items count, first try only, and 80% passes. A wrong pick explains why and gives a second try.
 - **Stars** work like Hebrew: +2 per lesson; medals 🥉 +10 / 🥈 +15 / 🥇 +25, then +10 per pass; 3 star quizzes per unit per day; social has its own daily limit (4 full, then 2 half). Every star waits for parent approval.
 - **Parents** can read everything she typed, word for word: Kids → kid → 🧮 Practice → tap a social quiz.
 
 Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (the social switch is simply ignored).
+
+## Version 7: 10-question quizzes and parent preview
+
+- **Every quiz now has at least 10 questions:** Kindergarten math went from 5 to 10, and Social skills from 8 to 10 (32 new picture stories). 1st grade and 5th grade honors were already 10, and Hebrew is 15.
+- **👀 Preview practice** (Parent mode → Kids → Preview practice): try any Math level, Hebrew or Social skills lesson and quiz exactly as a kid sees it. It has a 🔑 answer peek, a Skip button, and the real results screen showing what a kid would earn. Everything stays in memory. Nothing is saved, no stars are given, and the server is never called.
+- No database changes. Rollback: the V6 code is commit `2151ba9`.
 

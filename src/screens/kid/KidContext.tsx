@@ -26,6 +26,8 @@ export interface KidData {
   error: string | null;
   /** 'family' = kid picked their profile on a parent's device; 'own' = kid logged in themselves */
   mode: 'family' | 'own';
+  /** A parent trying Practice as a pretend kid: nothing is saved. */
+  preview: boolean;
   reload: (what?: Part[]) => Promise<void>;
   setKid: (k: Kid) => void;
   exit: () => void;
@@ -46,8 +48,8 @@ const STARTERS = [
 ];
 
 export function KidProvider({
-  initialKid, mode, exit, children,
-}: { initialKid: Kid; mode: 'family' | 'own'; exit: () => void; children: React.ReactNode }) {
+  initialKid, mode, exit, children, preview = false,
+}: { initialKid: Kid; mode: 'family' | 'own'; exit: () => void; children: React.ReactNode; preview?: boolean }) {
   const [kid, setKid] = useState(initialKid);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -69,7 +71,7 @@ export function KidProvider({
 
   const reload = useCallback(
     async (what?: Part[]) => {
-      const want = (p: Part) => !what || what.includes(p);
+      const want = (p: Part) => (!what || what.includes(p)) && (!preview || p === 'practice' || p === 'ledger');
       const id = initialKid.id;
       try {
         await Promise.all([
@@ -95,7 +97,7 @@ export function KidProvider({
         setLoading(false);
       }
     },
-    [initialKid.id],
+    [initialKid.id, preview],
   );
 
   useEffect(() => { reload(); }, [reload]);
@@ -110,7 +112,7 @@ export function KidProvider({
   const owned = useMemo(() => new Set([...STARTERS, ...ownedList]), [ownedList]);
 
   const value: KidData = {
-    kid, subjects, assignments, sessions, ledger, owned, rewards, redemptions, chores, completions, prizeRequests, names, twoWallets, practice, medals, learned, loading, error, mode, reload, setKid, exit,
+    kid, subjects, assignments, sessions, ledger, owned, rewards, redemptions, chores, completions, prizeRequests, names, twoWallets, practice, medals, learned, loading, error, mode, preview, reload, setKid, exit,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

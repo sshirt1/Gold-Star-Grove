@@ -10,6 +10,7 @@ import { DAILY_CAP, MEDAL_EMOJI, subjectToday } from '../../practice/levels';
 import type { QuestionLog } from '../../practice/types';
 import { speakHe, stopSpeaking, useHebrewVoice, useRecordings } from '../../practice/speak';
 import { ProgressBar, useAction, useToast } from '../../components/ui';
+import { PreviewTools, starsNote } from './PreviewTools';
 import { bigCelebration, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
 
@@ -213,7 +214,7 @@ function LearnView({ cat, d: d0, tr, urls, onBack, onQuiz }: {
 function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
   cat: HeCategory; d: Difficulty; tr: boolean; urls: Record<string, string>; onBack: () => void; onAgain: () => void; onLearn: () => void;
 }) {
-  const { kid, reload } = useKid();
+  const { kid, reload, preview } = useKid();
   const [qs] = useState<HeQuestion[]>(() => makeHebrewQuiz(cat, d));
   const [i, setI] = useState(0);
   const [wrong, setWrong] = useState<number[]>([]);
@@ -291,7 +292,7 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
-              <p className="muted small">{stars} stars waiting for a grown-up to approve.</p>
+              <p className="muted small">{starsNote(preview, stars)}</p>
             </div>
           )}
           {result.passed && !result.awards.length && (result.subject_done
@@ -333,6 +334,8 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
         <div className="grow"><ProgressBar value={(i + (stage === 'ask' ? 0 : 1)) / qs.length} /></div>
         <span className="muted small">{i + 1}/{qs.length} · {level.name}</span>
       </div>
+      <PreviewTools key={i} answer={choiceLabel(right!)} done={stage === 'right' || busy}
+        onSkip={() => { if (advance.current) clearTimeout(advance.current); next(logFor(wrong, false, 2)); }} />
       <div className="card quiz-card">
         <div className="problem-text">{prompt}</div>
         <div className="he-prompt">

@@ -7,6 +7,7 @@ import { SOC_LEVELS, SOC_UNITS, makeSocQuiz, socPassNeeded, type Level, type Soc
 import type { Choice, LearnCard } from '../../social/types';
 import { SceneView } from '../../social/Scene';
 import { ProgressBar, useAction, useToast } from '../../components/ui';
+import { PreviewTools, starsNote } from './PreviewTools';
 import { bigCelebration, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
 
@@ -106,7 +107,7 @@ export function Social({ seg }: { seg: React.ReactNode }) {
           </div>
         );
       })}
-      <p className="muted small center">Each quiz has 8 picture stories. Get 80% of the pick-an-answer ones right on the first try to pass. Your own written ideas always count as done.</p>
+      <p className="muted small center">Each quiz has 10 picture stories. Get 80% of the pick-an-answer ones right on the first try to pass. Your own written ideas always count as done.</p>
       <p className="muted small center">🥉 Pass Easy (+10) · 🥈 Pass Medium (+15) · 🥇 Pass Hard (+25) · then +10 for each pass</p>
     </div>
   );
@@ -197,7 +198,7 @@ function CheckIt({ check }: { check: NonNullable<LearnCard['check']> }) {
 type Stage = 'try1' | 'try2' | 'right' | 'shown' | 'typing' | 'compare';
 
 function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level; onBack: () => void; onAgain: () => void; onLearn: () => void }) {
-  const { kid, reload } = useKid();
+  const { kid, reload, preview } = useKid();
   const [items] = useState(() => makeSocQuiz(unit, d));
   const [i, setI] = useState(0);
   const [logs, setLogs] = useState<SocLog[]>([]);
@@ -227,11 +228,11 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
     setStage(stage === 'try1' ? 'try2' : 'shown');
   };
 
-  const next = () => {
+  const next = (skipped = false) => {
     const right = it.options?.find((o) => o.ok);
     const log: SocLog = it.kind === 'choice'
-      ? { q: it.q, story: it.story, kind: 'choice', tries: tries.map((o) => o.t), answer: right?.t, correct: tries.length === 1 && !!tries[0].ok }
-      : { q: it.q, story: it.story, kind: it.kind, typed: typed.slice(0, nBoxes).map((t) => t.trim()), matched: [...matched].map((k) => it.examples![k]) };
+      ? { q: it.q, story: it.story, kind: 'choice', tries: tries.map((o) => o.t), answer: right?.t, correct: !skipped && tries.length === 1 && !!tries[0].ok }
+      : { q: it.q, story: it.story, kind: it.kind, typed: skipped ? ['(skipped in preview)'] : typed.slice(0, nBoxes).map((t) => t.trim()), matched: [...matched].map((k) => it.examples![k]) };
     const all = [...logs, log];
     setLogs(all);
     if (i + 1 < items.length) {
@@ -269,7 +270,7 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
-              <p className="muted small">{stars} stars waiting for a grown-up to approve.</p>
+              <p className="muted small">{starsNote(preview, stars)}</p>
             </div>
           )}
           {result.passed && !result.awards.length && (result.subject_done
@@ -304,6 +305,7 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
         <div className="grow"><ProgressBar value={(i + (answered ? 1 : 0)) / items.length} /></div>
         <span className="muted small">{i + 1}/{items.length} · {lvName(d)}</span>
       </div>
+      <PreviewTools key={i} answer={it.kind === 'choice' ? right!.t : `e.g. ${it.examples![0]}`} onSkip={() => next(true)} done={busy} />
 
       <div className="card soc-card">
         <SceneView scene={it.scene} className="soc-scene" label={it.story || it.q} />
@@ -356,7 +358,7 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
         {answered && it.tip && <div className="soc-tip">💡 <b>Strategy:</b> {it.tip}</div>}
       </div>
 
-      {answered && <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={next}>{i + 1 < items.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>}
+      {answered && <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < items.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>}
     </div>
   );
 }

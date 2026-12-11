@@ -7,13 +7,18 @@ import { FRIENDS } from './units/friends';
 import { NOTHANKS } from './units/nothanks';
 import { TALK } from './units/talk';
 import { GROUPS } from './units/groups';
+import { MORE } from './units/more';
 
 export type { Level, SocItem, Unit } from './types';
 
 /** In teaching order: reading feelings → perspective → problem solving → friendship and group skills. */
 export const SOC_UNITS: Unit[] = [FACES, DETECTIVE, SHOES, SOLVE, FRIENDS, NOTHANKS, TALK, GROUPS];
+for (const u of SOC_UNITS) {
+  const m = MORE[u.id];
+  if (m) for (const lv of Object.keys(m) as Level[]) u.items[lv] = [...u.items[lv], ...m[lv]!];
+}
 
-export const SOC_QUIZ_LEN = 8;
+export const SOC_QUIZ_LEN = 10;
 export const SOC_LEVELS: { id: Level; name: string; medal: 'bronze' | 'silver' | 'gold'; stars: number; blurb: string }[] = [
   { id: 'easy', name: 'Easy', medal: 'bronze', stars: 10, blurb: 'Pick the best answer' },
   { id: 'medium', name: 'Medium', medal: 'silver', stars: 15, blurb: 'Trickier, plus your own ideas' },
@@ -25,9 +30,9 @@ export const socUnit = (id: string) => SOC_UNITS.find((u) => u.id === id);
 const shuffle = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
 /** Pick-the-answer activities per quiz: Easy is all of them; Medium and Hard mix in 3 typed ones. */
-export const SOC_CHOICES = 5;
+export const SOC_CHOICES = 7;
 
-/** Builds a quiz: 8 activities from the level's pool (generated ones fill in), choices shuffled. */
+/** Builds a quiz: 10 activities from the level's pool (generated ones fill in), choices shuffled. */
 export function makeSocQuiz(u: Unit, level: Level): SocItem[] {
   const pool = shuffle(u.items[level]);
   const ch = pool.filter((x) => x.kind === 'choice'), typed = pool.filter((x) => x.kind !== 'choice');

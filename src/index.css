@@ -812,3 +812,19 @@ input[type='checkbox'] { width: auto; }
 .soc-review-tries { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 .soc-review-tries .try { color: #8a5a00; }
 .soc-review-tries .try.ok { color: #17702f; font-weight: 700; }
+
+/* ---------- V7: parent preview ---------- */
+.preview-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-top: 16px; border: 2px dashed var(--accent); cursor: pointer; font: inherit; color: inherit; }
+.preview-card .grow { display: flex; flex-direction: column; gap: 2px; }
+.preview-card-emoji { font-size: 34px; }
+.preview-bar { background: #2d2440; color: #fff; }
+.preview-bar .brand-small { color: #fff; }
+.preview-panel { display: flex; flex-direction: column; gap: 8px; border: 2px dashed #7c5cff; background: #faf8ff; }
+.preview-panel p { margin: 0; }
+.preview-levels button { font-size: 13px; padding: 6px 8px; }
+.preview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 8px; border-radius: 12px; background: #2d2440; color: #fff; }
+.preview-tag { font-weight: 800; font-size: 13px; margin-right: auto; }
+.preview-tools .btn { background: #fff; }
+.preview-tools .btn.peeking { background: #fff6d6; font-weight: 800; max-width: 100%; white-space: normal; text-align: left; }
+.preview-bar .btn, .preview-bar .pill, .preview-tools .btn { color: #2d2440; }
+.preview-bar .pill { background: #fff; font-weight: 800; }

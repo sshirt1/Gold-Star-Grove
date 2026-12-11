@@ -6,6 +6,7 @@ import type {
 } from './types';
 import type { AvatarConfig } from '../avatar/types';
 import { addDays, todayStr } from './dates';
+import * as pv from './preview';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(friendly(res.error.message));
@@ -249,6 +250,7 @@ export async function deleteSession(id: string) {
 // ---------------- Points, shop & prizes ----------------
 
 export async function listLedger(kidId: string): Promise<LedgerEntry[]> {
+  if (pv.isPreview(kidId)) return pv.previewLedger();
   return check(await supabase.from('point_ledger').select('*').eq('kid_id', kidId).order('created_at', { ascending: false }));
 }
 
@@ -496,6 +498,7 @@ export async function setMathLevel(kidId: string, level: string | null) {
 }
 
 export async function listPractice(kidId: string, sinceDays = 365): Promise<PracticeAttempt[]> {
+  if (pv.isPreview(kidId)) return pv.previewAttempts();
   const since = new Date(Date.now() - sinceDays * 86400000).toISOString();
   return check(
     await supabase.from('practice_attempts').select('id, kid_id, level, topic, mode, difficulty, score, total, passed, seconds, done_on, created_at')
@@ -504,16 +507,19 @@ export async function listPractice(kidId: string, sinceDays = 365): Promise<Prac
 }
 
 export async function getPracticeAttempt(id: string): Promise<PracticeAttempt> {
+  if (id.startsWith('pv-')) return pv.previewAttempt(id);
   return check(await supabase.from('practice_attempts').select('*').eq('id', id).single());
 }
 
 export async function listMedals(kidId: string): Promise<PracticeMedal[]> {
+  if (pv.isPreview(kidId)) return pv.previewMedals();
   return check(await supabase.from('practice_medals').select('*').eq('kid_id', kidId));
 }
 
 export async function finishPractice(kidId: string, r: {
   level: string; topic: string; topicName: string; mode: 'quiz' | 'challenge'; score: number; total: number; seconds: number; details: unknown;
 }): Promise<PracticeResult> {
+  if (pv.isPreview(kidId)) return pv.simFinishPractice(r);
   return check(await supabase.rpc('finish_practice', {
     p_kid: kidId, p_level: r.level, p_topic: r.topic, p_mode: r.mode, p_score: r.score, p_total: r.total,
     p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
@@ -535,17 +541,20 @@ export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; heb
 }
 
 export async function listLearned(kidId: string): Promise<PracticeLearned[]> {
+  if (pv.isPreview(kidId)) return pv.previewLearned();
   return check(await supabase.from('practice_learned').select('*').eq('kid_id', kidId));
 }
 
 /** Hear & Learn finished: returns stars awarded (2 the first time, else 0). */
 export async function finishLearn(kidId: string, topic: string, difficulty: string, topicName: string): Promise<number> {
+  if (pv.isPreview(kidId)) return pv.simFinishLearn(topic, difficulty, topicName);
   return check(await supabase.rpc('finish_learn', { p_kid: kidId, p_topic: topic, p_difficulty: difficulty, p_topic_name: topicName }));
 }
 
 export async function finishLang(kidId: string, r: {
   lang: string; topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown;
 }): Promise<PracticeResult> {
+  if (pv.isPreview(kidId)) return pv.simFinishLang(r);
   return check(await supabase.rpc('finish_lang', {
     p_kid: kidId, p_lang: r.lang, p_topic: r.topic, p_difficulty: r.difficulty, p_score: r.score, p_total: r.total,
     p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
