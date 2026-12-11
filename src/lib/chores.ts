@@ -101,7 +101,8 @@ export function allChoresStreak(chores: Chore[], comps: ChoreCompletion[], today
   return n;
 }
 
-export const CHORE_IDEAS: { title: string; icon: string; stars: number; repeat: Chore['repeat']; weekdays?: number[] }[] = [
+export const CHORE_IDEAS: { title: string; icon: string; stars: number; repeat: Chore['repeat']; weekdays?: number[]; timer?: number }[] = [
+  { title: '5-minute clean up', icon: '⏱️', stars: 3, repeat: 'daily', timer: 5 },
   { title: 'Make my bed', icon: '🛏️', stars: 2, repeat: 'daily' },
   { title: 'Brush teeth (morning & night)', icon: '🪥', stars: 1, repeat: 'daily' },
   { title: 'Put dishes in the sink', icon: '🍽️', stars: 2, repeat: 'daily' },

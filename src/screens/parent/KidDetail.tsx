@@ -119,7 +119,7 @@ export function KidDetail({ kid: initial, names, twoWallets, onBack }: { kid: Ki
                     <div className="grow">
                       <b>{c.title}</b>
                       <div className="muted small">
-                        {repeatLabel(c)} · ★ {c.stars}{c.photo_required ? ' · 📸 photo' : ''}{c.created_by === 'kid' ? ` · added by ${kid.name}` : ''}{!c.active ? ' · paused' : ''}
+                        {repeatLabel(c)} · ★ {c.stars}{c.photo_required ? ' · 📸 photo' : ''}{c.timer_minutes ? ` · ⏱️ ${c.timer_minutes} min` : ''}{c.created_by === 'kid' ? ` · added by ${kid.name}` : ''}{!c.active ? ' · paused' : ''}
                       </div>
                     </div>
                     {st > 1 && <span className="streak-pill small">🔥 {st}</span>}

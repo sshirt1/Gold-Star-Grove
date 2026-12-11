@@ -3,20 +3,32 @@ import { useEffect, useRef, useState } from 'react';
 export interface Pad { w: number; h: number; strokes: number[][] }
 const MAX_POINTS = 6000;
 
+/** Height of the big pad: the whole screen, minus the problem line and the buttons. */
+const bigHeight = () => Math.max(300, window.innerHeight - 150);
+
 /** A finger/pencil drawing pad. Strokes are kept as [x1, y1, x2, y2, …] so a grown-up can see the work later. */
-export function ScratchPad({ value, onChange, height = 220 }: { value: Pad | null; onChange: (p: Pad) => void; height?: number }) {
+export function ScratchPad({ value, onChange, height: small = 220, big = false, onBig, title }: {
+  value: Pad | null; onChange: (p: Pad) => void; height?: number;
+  /** Shown big: fills the screen. onBig shows the Bigger / Smaller button. */
+  big?: boolean; onBig?: (big: boolean) => void;
+  /** The problem, shown above the big pad so the kid can still see it. */
+  title?: string;
+}) {
+  const height = big ? bigHeight() : small;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [w, setW] = useState(320);
   const drawing = useRef<number[] | null>(null);
   const strokes = value?.strokes || [];
+  // the saved pad keeps the tallest size used, so work done big still shows in full for grown-ups
+  const savedH = Math.round(Math.max(height * (value?.w ? value.w / w : 1), value?.h || 0));
 
   useEffect(() => {
     const el = wrap.current; if (!el) return;
     const ro = new ResizeObserver(() => setW(Math.max(200, Math.floor(el.clientWidth))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [big]);
 
   // redraw
   useEffect(() => {
@@ -39,7 +51,8 @@ export function ScratchPad({ value, onChange, height = 220 }: { value: Pad | nul
   const total = strokes.reduce((n, s) => n + s.length / 2, 0);
 
   return (
-    <div className="pad" ref={wrap}>
+    <div className={`pad ${big ? 'pad-big' : ''}`} ref={wrap}>
+      {big && title && <div className="pad-title">{title}</div>}
       <canvas ref={canvas} style={{ width: w, height, touchAction: 'none' }}
         onPointerDown={(e) => {
           if (total > MAX_POINTS) return;
@@ -60,13 +73,16 @@ export function ScratchPad({ value, onChange, height = 220 }: { value: Pad | nul
           if (!d) return;
           if (d.length === 2) d.push(d[0] + 1, d[1] + 1); // a dot
           const k = value?.w ? value.w / w : 1;
-          onChange({ w: value?.w || w, h: height, strokes: [...strokes, k === 1 ? d : d.map((n) => Math.round(n * k))] });
+          onChange({ w: value?.w || w, h: savedH, strokes: [...strokes, k === 1 ? d : d.map((n) => Math.round(n * k))] });
         }}
       />
       <div className="pad-tools">
-        <span className="muted small">✏️ Scratch pad</span>
-        <button type="button" className="btn btn-small btn-ghost" disabled={!strokes.length} onClick={() => onChange({ w: value?.w || w, h: height, strokes: strokes.slice(0, -1) })}>↩️ Undo</button>
-        <button type="button" className="btn btn-small btn-ghost" disabled={!strokes.length} onClick={() => onChange({ w: value?.w || w, h: height, strokes: [] })}>🧽 Clear</button>
+        <span className="muted small">{big ? '' : '✏️ Scratch pad'}</span>
+        {onBig && (big
+          ? <button type="button" className="btn btn-small" onClick={() => onBig(false)} aria-label="Make the scratch pad smaller">🔽 Smaller</button>
+          : <button type="button" className="btn btn-small" onClick={() => onBig(true)} aria-label="Make the scratch pad bigger">⤢ Bigger</button>)}
+        <button type="button" className="btn btn-small btn-ghost" disabled={!strokes.length} onClick={() => onChange({ w: value?.w || w, h: savedH, strokes: strokes.slice(0, -1) })}>↩️ Undo</button>
+        <button type="button" className="btn btn-small btn-ghost" disabled={!strokes.length} onClick={() => onChange({ w: value?.w || w, h: big ? savedH : small, strokes: [] })}>🧽 Clear</button>
       </div>
     </div>
   );

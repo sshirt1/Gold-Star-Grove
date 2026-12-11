@@ -26,6 +26,7 @@ export function ChoreForm({
   const [due, setDue] = useState(initial?.due_date || '');
   const [photo, setPhoto] = useState(initial?.photo_required || false);
   const [active, setActive] = useState(initial?.active !== false);
+  const [timer, setTimer] = useState<number | null>(initial?.timer_minutes ?? null);
 
   const toggleDay = (d: number) => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
   const valid = title.trim() && (repeat !== 'weekdays' || days.length > 0);
@@ -37,7 +38,7 @@ export function ChoreForm({
       onSave({
         title: title.trim(), icon, stars: Math.max(0, Math.min(500, Math.round(stars) || 0)), repeat,
         weekdays: repeat === 'weekdays' ? days : [], due_date: repeat === 'once' && due ? due : null,
-        photo_required: photo, active,
+        photo_required: photo, timer_minutes: timer ? Math.max(1, Math.min(60, Math.round(timer))) : null, active,
       });
     }}>
       {showIdeas && !initial?.id && (
@@ -45,7 +46,7 @@ export function ChoreForm({
           <div className="chip-row idea-row">
             {CHORE_IDEAS.map((c) => (
               <button type="button" key={c.title} className="chip" onClick={() => {
-                setTitle(c.title); setIcon(c.icon); setStars(c.stars); setRepeat(c.repeat); if (c.weekdays) setDays(c.weekdays);
+                setTitle(c.title); setIcon(c.icon); setStars(c.stars); setRepeat(c.repeat); if (c.weekdays) setDays(c.weekdays); setTimer(c.timer ?? null);
               }}>{c.icon} {c.title}</button>
             ))}
           </div>
@@ -76,6 +77,17 @@ export function ChoreForm({
           <input type="date" value={due} min={todayStr()} max={addDays(todayStr(), 365)} onChange={(e) => setDue(e.target.value)} />
         </label>
       )}
+      <div className="field"><span>⏱️ Timer</span>
+        <label className="toggle"><input type="checkbox" checked={!!timer} onChange={(e) => setTimer(e.target.checked ? 5 : null)} /><span>Do it for a set time (a countdown, then it checks itself off)</span></label>
+        {!!timer && (
+          <div className="row">
+            <button type="button" className="btn btn-small" onClick={() => setTimer(Math.max(1, timer - 1))}>−</button>
+            <input type="number" min={1} max={60} value={timer} onChange={(e) => setTimer(+e.target.value || 1)} style={{ maxWidth: 80, textAlign: 'center' }} aria-label="Minutes" />
+            <button type="button" className="btn btn-small" onClick={() => setTimer(Math.min(60, timer + 1))}>+</button>
+            <span className="muted small">minutes</span>
+          </div>
+        )}
+      </div>
       <label className="field"><span>Stars each time</span>
         <div className="row">
           <button type="button" className="btn btn-small" onClick={() => setStars(Math.max(0, stars - 1))}>−</button>

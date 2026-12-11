@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useKid } from './KidContext';
 import * as api from '../../lib/api';
 import type { PracticeResult } from '../../lib/types';
-import { DAILY_CAP, MEDAL_EMOJI, levelById } from '../../practice/levels';
+import { DAILY_CAP, MEDAL_EMOJI, levelById, subjectToday } from '../../practice/levels';
 import type { Level, Problem, QuestionLog, Topic } from '../../practice/types';
 import { sameValue } from '../../practice/num';
-import { ShapePic } from '../../practice/Shapes';
+import { BlocksPic, ClockPic, ShapePic } from '../../practice/Shapes';
 import { ScratchPad, type Pad } from '../../practice/ScratchPad';
 import { Empty, ProgressBar, useAction } from '../../components/ui';
 import { bigCelebration, burst, praise, sounds } from '../../lib/fx';
@@ -66,6 +66,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
 
   const today = todayStr();
   const earnedIds = new Set(ledger.filter((l) => l.practice_id && l.kind === 'earn').map((l) => l.practice_id));
+  const subj = subjectToday(practice.filter((a) => a.level !== 'he' && a.done_on === today && earnedIds.has(a.id)).length);
 
   return (
     <div className="screen">
@@ -80,6 +81,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
           {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-')).length}</span>)}
         </div>
       </div>
+      <p className={`subject-today ${subj.rate === 0 ? 'done' : ''}`}>{subj.text}</p>
 
       {level.topics.map((t) => {
         const mine = practice.filter((a) => a.topic === t.id);
@@ -190,6 +192,8 @@ function ProblemView({ p, little }: { p: Problem; little: boolean }) {
         </div>
       )}
       {p.shape && !p.shapeChoices && <div className="center"><ShapePic id={p.shape} size={little ? 120 : 90} /></div>}
+      {p.blocks && <BlocksPic tens={p.blocks.tens} ones={p.blocks.ones} />}
+      {p.clock && <ClockPic h={p.clock.h} m={p.clock.m} size={little ? 170 : 140} />}
       {p.expr && <div className="problem-expr">{p.expr}</div>}
     </div>
   );
@@ -204,7 +208,7 @@ function makeSet(topic: Topic, ch: boolean, n: number) {
   const out: Problem[] = []; const keys = new Set<string>();
   for (let i = 0; out.length < n && i < n * 30; i++) {
     const p = topic.gen(ch);
-    const k = `${p.text}|${p.expr}|${p.answer}|${p.shape}|${p.pics?.emoji}`;
+    const k = `${p.text}|${p.expr}|${p.answer}|${p.shape}|${p.pics?.emoji}|${p.clock?.h}:${p.clock?.m}|${p.blocks?.tens}`;
     if (keys.has(k) && i < n * 25) continue;
     keys.add(k); out.push(p);
   }
@@ -214,6 +218,7 @@ function makeSet(topic: Topic, ch: boolean, n: number) {
 function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic: Topic; mode: 'quiz' | 'challenge'; onBack: () => void; onAgain: () => void }) {
   const { kid, reload } = useKid();
   const little = !!level.little;
+  const typed = !little || !!level.keypad; // typed answers on a keypad (not the 0–10 buttons)
   const [problems] = useState(() => makeSet(topic, mode === 'challenge', level.n));
   const [i, setI] = useState(0);
   const [logs, setLogs] = useState<QuestionLog[]>([]);
@@ -228,6 +233,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
   const [active, setActive] = useState(-1);
   const [pad, setPad] = useState<Pad | null>(null);
   const [padOpen, setPadOpen] = useState(false);
+  const [padBig, setPadBig] = useState(false);
   const [shake, setShake] = useState(false);
   const [result, setResult] = useState<PracticeResult | null>(null);
   const [finalScore, setFinalScore] = useState(0);
@@ -307,7 +313,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
   }, [stage, active, stepVals, answering, input, submit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (result || little) return;
+    if (result || !typed) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
       if (/^[0-9.\/$]$/.test(e.key)) type(e.key);
@@ -320,7 +326,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [type, enter, result, little]);
+  }, [type, enter, result, typed]);
 
   const next = () => {
     const log: QuestionLog = {
@@ -331,7 +337,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
     const all = [...logs, log];
     setLogs(all);
     if (i + 1 < problems.length) {
-      setI(i + 1); setStage('try1'); setInput(''); setTries([]); setHints(0); setHint(''); setPad(null); setActive(-1);
+      setI(i + 1); setStage('try1'); setInput(''); setTries([]); setHints(0); setHint(''); setPad(null); setActive(-1); setPadBig(false);
       setStepVals([]); setStepGot([]); setStepDone([]);
       return;
     }
@@ -366,7 +372,9 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
               <p className="muted small">{stars} star{stars === 1 ? '' : 's'} waiting for a grown-up to approve.</p>
             </div>
           )}
-          {result.capped && <p className="muted small">You did {DAILY_CAP} star quizzes on this topic today, so this one is just for practice. Come back tomorrow for more stars!</p>}
+          {result.capped && <p className="muted small">You did {DAILY_CAP} star quizzes on this topic today, so this one is just for practice. Try another topic, or come back tomorrow!</p>}
+          {result.subject_done && <p className="muted small">You’ve used up today’s math quiz stars, so this one is just for practice. Stars come back tomorrow! 🌙</p>}
+          {result.rate === 50 && !result.capped && <p className="muted small">Half stars now: you’ve done lots of quizzes today. Great work! 💪</p>}
           <div className="form-actions center">
             <button className="btn" onClick={onBack}>← Topics</button>
             <button className="btn btn-primary" onClick={onAgain}>Try another quiz 🔁</button>
@@ -387,7 +395,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
   }
 
   if (!p) return null;
-  const keypadNumbers = little && !p.choices;
+  const keypadNumbers = !typed && !p.choices;
   return (
     <div className="screen quiz">
       <div className="quiz-top">
@@ -416,7 +424,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
 
         {/* typed answer */}
         {!p.choices && !keypadNumbers && (
-          <button className={`answer-box ${active === -1 && answering ? 'active' : ''} ${stage === 'right' ? 'right' : ''}`} onClick={() => setActive(-1)} disabled={!answering && stage !== 'right'}>
+          <button className={`answer-box ${little ? 'little-answer' : ''} ${active === -1 && answering ? 'active' : ''} ${stage === 'right' ? 'right' : ''}`} onClick={() => setActive(-1)} disabled={!answering && stage !== 'right'}>
             {stage === 'right' ? tries[tries.length - 1] : stage === 'shown' ? <span className="muted">{p.answer}</span> : input || <span className="muted">Your answer</span>}
             {answering && active === -1 && <span className="caret" />}
           </button>
@@ -473,24 +481,33 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
           ))}
         </div>
       )}
-      {!little && (answering || (stage === 'steps' && active >= 0 && !p.steps?.[active]?.choices)) && !(answering && p.choices) && (
-        <div className="keypad">
-          {['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map((k) => (
-            <button key={k} onClick={() => type(k)} className={k === '⌫' ? 'kp-del' : ''}>{k}</button>
-          ))}
-          <button onClick={() => type('/')} className="kp-sm">/</button>
-          <button onClick={() => type('-')} className="kp-sm">−</button>
-          <button className="kp-go" onClick={enter} disabled={busy}>Check ✓</button>
-        </div>
+      {typed && (answering || (stage === 'steps' && active >= 0 && !p.steps?.[active]?.choices)) && !(answering && p.choices) && (
+        little ? (
+          <div className="keypad little-keypad">
+            {['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'].map((k) => (
+              <button key={k} onClick={() => type(k)} className={k === '⌫' || k === 'C' ? 'kp-del' : ''} aria-label={k === 'C' ? 'Clear' : k === '⌫' ? 'Delete' : k}>{k}</button>
+            ))}
+            <button className="kp-go" onClick={enter} disabled={busy}>Check ✓</button>
+          </div>
+        ) : (
+          <div className="keypad">
+            {['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map((k) => (
+              <button key={k} onClick={() => type(k)} className={k === '⌫' ? 'kp-del' : ''}>{k}</button>
+            ))}
+            <button onClick={() => type('/')} className="kp-sm">/</button>
+            <button onClick={() => type('-')} className="kp-sm">−</button>
+            <button className="kp-go" onClick={enter} disabled={busy}>Check ✓</button>
+          </div>
+        )
       )}
       {(stage === 'right' || stage === 'shown') && (
         <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={next}>{i + 1 < problems.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>
       )}
 
-      {!little && (
+      {typed && (
         <div className="pad-wrap">
           <button className="btn btn-small btn-ghost" onClick={() => setPadOpen(!padOpen)}>✏️ {padOpen ? 'Hide' : 'Show'} scratch pad{pad?.strokes.length ? ' •' : ''}</button>
-          {padOpen && <ScratchPad value={pad} onChange={setPad} />}
+          {padOpen && <ScratchPad value={pad} onChange={setPad} big={padBig} onBig={setPadBig} title={[p.text, p.expr].filter(Boolean).join('   ')} />}
         </div>
       )}
     </div>

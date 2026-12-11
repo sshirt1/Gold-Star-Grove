@@ -8,6 +8,7 @@ import { Photo, PhotoInput } from '../../components/photos';
 import { Empty, Ring, Sheet, useAction } from '../../components/ui';
 import { allChoresStreak, choreStreak, choresForToday, completionFor, isOnDay, repeatLabel } from '../../lib/chores';
 import { addDays, todayStr, weekdayShort } from '../../lib/dates';
+import { ChoreTimer, loadRun, newRun, saveRun, type ChoreRun } from './ChoreTimer';
 
 export function Chores() {
   const { kid, chores, completions, reload } = useKid();
@@ -16,6 +17,9 @@ export function Chores() {
   const [edit, setEdit] = useState<Partial<Chore> | null>(null);
   const [photoFor, setPhotoFor] = useState<{ c: Chore; path: string | null } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [timerRun, setTimerRunState] = useState<ChoreRun | null>(() => loadRun(kid.id));
+  const setTimerRun = (r: ChoreRun | null) => { setTimerRunState(r); saveRun(kid.id, r); };
+  const timerChore = timerRun ? chores.find((c) => c.id === timerRun.choreId) || null : null;
   const today = todayStr();
   const { daily, weekly, once } = choresForToday(chores, completions, today);
   const doneToday = daily.filter((c) => completionFor(c, completions, today)).length;
@@ -29,9 +33,23 @@ export function Chores() {
       run(() => uncompleteChore(done.id));
       return;
     }
+    if (c.timer_minutes) {
+      if (timerRun && timerRun.choreId !== c.id && timerChore && !confirm(`Stop the ${timerChore.title} timer and start this one?`)) return;
+      if (!timerRun || timerRun.choreId !== c.id) setTimerRun(newRun(c));
+      else setTimerRunState({ ...timerRun });
+      return;
+    }
     if (c.photo_required) { setPhotoFor({ c, path: null }); return; }
     completeChore(c, null, { x: e.clientX, y: e.clientY });
   };
+
+  const timerDone = async (c: Chore) => {
+    if (c.photo_required) { setTimerRun(null); setPhotoFor({ c, path: null }); return; }
+    await completeChore(c, null);
+    setTimerRun(null);
+  };
+
+  const isDone = (c: Chore | null) => !!c && !!completionFor(c, completions, today);
 
   const row = (c: Chore) => {
     const done = completionFor(c, completions, today);
@@ -39,14 +57,16 @@ export function Chores() {
     const mine = c.created_by === 'kid';
     return (
       <div key={c.id} className={`chore-card ${done ? 'is-done' : ''}`}>
-        <button className={`chore-check ${done ? 'on' : ''}`} onClick={(e) => tap(c, e)} disabled={busy} aria-label={done ? `Undo ${c.title}` : `Done: ${c.title}`}>
-          {done ? '✓' : ''}
+        <button className={`chore-check ${done ? 'on' : ''} ${c.timer_minutes && !done ? 'timed' : ''}`} onClick={(e) => tap(c, e)} disabled={busy}
+          aria-label={done ? `Undo ${c.title}` : c.timer_minutes ? `Start the ${c.timer_minutes}-minute timer: ${c.title}` : `Done: ${c.title}`}>
+          {done ? '✓' : c.timer_minutes ? '▶' : ''}
         </button>
         <span className="chore-icon">{c.icon}</span>
         <div className="grow" onClick={() => mine && setEdit(c)}>
           <div className="chore-title">{c.title}</div>
           <div className="muted small">
             ★ {c.stars} · {repeatLabel(c)}
+            {c.timer_minutes ? ` · ⏱️ ${c.timer_minutes} min` : ''}
             {c.photo_required && ' · 📸 photo'}
             {done && c.repeat === 'weekly' && done.completed_on !== today && ` · done ${weekdayShort(done.completed_on)}`}
           </div>
@@ -113,6 +133,10 @@ export function Chores() {
             );
           })}
         </section>
+      )}
+
+      {timerChore && timerRun && !isDone(timerChore) && (
+        <ChoreTimer chore={timerChore} run={timerRun} onChange={setTimerRun} onCancel={() => setTimerRun(null)} onFinish={() => timerDone(timerChore)} />
       )}
 
       <button className="fab" onClick={() => setEdit({})} aria-label="Add chore">+</button>

@@ -32,6 +32,10 @@ export interface Problem {
   pics?: { emoji: string; a: number; b?: number; op?: '+' | '-' };
   /** A shape picture shown with the question. */
   shape?: string;
+  /** Base-ten blocks picture: tall sticks of 10 and loose ones. */
+  blocks?: { tens: number; ones: number };
+  /** A clock face showing this time (m is 0 or 30). */
+  clock?: { h: number; m: number };
   /** Worth using the scratch pad. */
   work?: boolean;
 }
@@ -61,6 +65,8 @@ export interface Level {
   n: number;
   /** Little kids: big number buttons + read aloud. */
   little?: boolean;
+  /** With little: a big 0–9 keypad instead of the 0–10 buttons (for answers past 10), plus the scratch pad. */
+  keypad?: boolean;
   topics: Topic[];
   /** Coming next (shown greyed out). */
   soon?: string[];

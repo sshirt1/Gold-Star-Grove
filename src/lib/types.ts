@@ -138,6 +138,8 @@ export interface Chore {
   weekdays: number[]; // 0 = Sunday
   due_date: string | null;
   photo_required: boolean;
+  /** Timed chore: minutes on the countdown (null = a normal chore). */
+  timer_minutes: number | null;
   active: boolean;
   created_by: 'parent' | 'kid';
   created_by_user: string | null;
@@ -196,4 +198,10 @@ export interface VoiceRecording { family_id: string; word_key: string; path: str
 
 export interface PracticeMedal { kid_id: string; topic: string; medal: 'bronze' | 'silver' | 'gold'; earned_at: string }
 
-export interface PracticeResult { id: string; awards: { reason: string; amount: number; medal?: string }[]; passed: boolean; capped: boolean }
+export interface PracticeResult {
+  id: string; awards: { reason: string; amount: number; medal?: string }[]; passed: boolean; capped: boolean;
+  /** 100 = full stars, 50 = half stars, 0 = no quiz stars left today in this subject. */
+  rate?: number;
+  /** The subject's daily star limit stopped this quiz's stars. */
+  subject_done?: boolean;
+}

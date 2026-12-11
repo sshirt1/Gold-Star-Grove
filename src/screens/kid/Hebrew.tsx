@@ -6,7 +6,7 @@ import {
   DIFFS, HE_CATEGORIES, HE_PASS, HE_QUIZ_LEN, choiceLabel, describe, makeHebrewQuiz, poolFor, wordKey,
   type Difficulty, type HeCategory, type HeQuestion, type HeWord,
 } from '../../practice/hebrew';
-import { DAILY_CAP, MEDAL_EMOJI } from '../../practice/levels';
+import { DAILY_CAP, MEDAL_EMOJI, subjectToday } from '../../practice/levels';
 import type { QuestionLog } from '../../practice/types';
 import { speakHe, stopSpeaking, useHebrewVoice, useRecordings } from '../../practice/speak';
 import { ProgressBar, useAction, useToast } from '../../components/ui';
@@ -64,6 +64,8 @@ export function Hebrew({ seg }: { seg: React.ReactNode }) {
   const today = todayStr();
   const earnedIds = new Set(ledger.filter((l) => l.practice_id && l.amount > 0).map((l) => l.practice_id));
   const noVoice = voice === false && Object.keys(rec.urls).length === 0;
+  const earnIds = new Set(ledger.filter((l) => l.practice_id && l.kind === 'earn').map((l) => l.practice_id));
+  const subj = subjectToday(practice.filter((a) => a.level === 'he' && a.done_on === today && earnIds.has(a.id)).length);
 
   return (
     <div className="screen">
@@ -78,6 +80,7 @@ export function Hebrew({ seg }: { seg: React.ReactNode }) {
           {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && x.topic.startsWith('he-')).length}</span>)}
         </div>
       </div>
+      <p className={`subject-today ${subj.rate === 0 ? 'done' : ''}`}>{subj.text}</p>
       {noVoice && (
         <div className="card notice-card">
           🔇 This device doesn’t have a Hebrew voice, so words can’t be read aloud here. A grown-up can record the words in Parent mode → Account → 🎙️ Hebrew voices, or try a phone or tablet.
@@ -291,7 +294,9 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
               <p className="muted small">{stars} stars waiting for a grown-up to approve.</p>
             </div>
           )}
-          {result.passed && !result.awards.length && <p className="muted small">You did {DAILY_CAP} star quizzes on {cat.name} today, so this one is just for practice. Come back tomorrow!</p>}
+          {result.passed && !result.awards.length && (result.subject_done
+            ? <p className="muted small">You’ve used up today’s Hebrew quiz stars, so this one is just for practice. Stars come back tomorrow! 🌙</p>
+            : <p className="muted small">You did {DAILY_CAP} star quizzes on {cat.name} today, so this one is just for practice. Try another category, or come back tomorrow!</p>)}
           <div className="form-actions center wrap">
             <button className="btn" onClick={onBack}>← Hebrew</button>
             <button className="btn" onClick={onLearn}>👂 Hear words</button>

@@ -390,7 +390,7 @@ export async function listChores(kidId?: string): Promise<Chore[]> {
   return check(await q);
 }
 
-export type ChoreInput = Pick<Chore, 'title' | 'icon' | 'stars' | 'repeat' | 'weekdays' | 'due_date' | 'photo_required'>;
+export type ChoreInput = Pick<Chore, 'title' | 'icon' | 'stars' | 'repeat' | 'weekdays' | 'due_date' | 'photo_required' | 'timer_minutes'>;
 
 export async function addChore(kidId: string, c: ChoreInput, createdBy: 'parent' | 'kid'): Promise<Chore> {
   return check(await supabase.from('chores').insert({ kid_id: kidId, ...c, created_by: createdBy }).select().single());

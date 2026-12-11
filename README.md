@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew). All are safe to run again later; v2–v4 only add things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit). All are safe to run again later; v2–v5 only add things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -93,4 +93,13 @@ Rollback: the V2 code is commit `9e70f4a`. Redeploying it works with the V3 data
 - Parents can review every Hebrew quiz in Kids → 🧮 Practice.
 
 Rollback: the V3 code is commit `5c64648`. Redeploying it works with the V4 database too (Hebrew just won't show).
+
+## Version 5: timers, bigger scratch pad, 1st grade
+
+- **Timed chores** — any chore can have a countdown (1–60 minutes). There's a one-tap **⏱️ 5-minute clean up** idea in the chore form. The kid taps ▶, a full-screen timer counts down (pause / keep going / stop), and the chore checks itself off at zero (or asks for the photo, if one is required). The timer keeps going if the app is closed and reopened.
+- **Bigger scratch pad** — ⤢ Bigger fills the screen (the problem stays at the top); 🔽 Smaller shrinks it back. It also goes back to small on the next question.
+- **1st grade math** — Adding to 20, Taking away to 20, Tens & ones, Compare numbers, Counting to 120, Telling time. Pick it in Parent mode → Kids → kid → ⚙️ Settings. Questions are read aloud, and answers are typed on a big keypad (with the scratch pad available).
+- **Daily star limit per subject** — on top of 3 star quizzes per topic per day: each subject (math, Hebrew) pays full stars for the first 4 star quizzes of the day, half stars for the next 2, then no quiz stars until tomorrow. Medals always pay (once each). The Practice screen shows where the kid stands today.
+
+Rollback: the V4 code is commit `cb7dcbb`. Redeploying it works with the V5 database too (timers are ignored; the star limit stays because it lives in the database).
 
