@@ -163,7 +163,7 @@ function LearnView({ unit, d: d0, onBack, onQuiz }: { unit: Unit; d: Level; onBa
       </div>
       <div className="form-actions center">
         <button className="btn btn-lg" disabled={i === 0} onClick={() => setI(i - 1)}>◀</button>
-        <div className="he-dots-row">{cards.map((c, k) => <span key={k} className={`${k === i ? 'on' : ''} ${seen.has(k) ? 'seen' : ''}`} onClick={() => setI(k)} />)}</div>
+        <div className="he-dots-row">{cards.map((_c, k) => <span key={k} className={`${k === i ? 'on' : ''} ${seen.has(k) ? 'seen' : ''}`} onClick={() => setI(k)} />)}</div>
         <button className="btn btn-lg btn-primary" disabled={i >= cards.length - 1} onClick={() => setI(i + 1)}>▶</button>
       </div>
       {all && (
