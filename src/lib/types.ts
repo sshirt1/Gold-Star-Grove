@@ -24,6 +24,8 @@ export interface Kid {
   hebrew_translit?: boolean;
   /** Social skills practice is on. */
   social?: boolean;
+  /** Drawing lessons are on. */
+  drawing?: boolean;
   created_at: string;
 }
 
@@ -91,6 +93,7 @@ export interface LedgerEntry {
 /** A pending entry joined with what it was earned for (for the approval screen). */
 export interface PendingEntry extends LedgerEntry {
   assignments?: { title: string; photo_path: string | null } | null;
+  practice_attempts?: { level: string } | null;
   chore_completions?: { photo_path: string | null } | null;
 }
 

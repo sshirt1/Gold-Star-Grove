@@ -257,7 +257,7 @@ export async function listLedger(kidId: string): Promise<LedgerEntry[]> {
 export async function listPendingLedger(): Promise<PendingEntry[]> {
   return check(
     await supabase.from('point_ledger')
-      .select('*, assignments(title, photo_path), chore_completions(photo_path)')
+      .select('*, assignments(title, photo_path), chore_completions(photo_path), practice_attempts(level)')
       .eq('status', 'pending').order('created_at'),
   );
 }
@@ -536,7 +536,7 @@ export async function getPrizeRequest(id: string): Promise<PrizeRequest> {
 }
 
 // ---------------- Hebrew ----------------
-export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean; social?: boolean }) {
+export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean; social?: boolean; drawing?: boolean }) {
   check(await supabase.from('kids').update(patch).eq('id', kidId));
 }
 
@@ -559,6 +559,26 @@ export async function finishLang(kidId: string, r: {
     p_kid: kidId, p_lang: r.lang, p_topic: r.topic, p_difficulty: r.difficulty, p_score: r.score, p_total: r.total,
     p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
   }));
+}
+
+// ---------------- Drawing ----------------
+export async function finishDraw(kidId: string, r: {
+  topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown;
+}): Promise<PracticeResult> {
+  if (pv.isPreview(kidId)) return pv.simFinishDraw(r);
+  return check(await supabase.rpc('finish_draw', {
+    p_kid: kidId, p_topic: r.topic, p_difficulty: r.difficulty, p_topic_name: r.topicName, p_score: r.score, p_total: r.total,
+    p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(),
+  }));
+}
+
+/** A kid's saved drawings, newest first (with their strokes). */
+export async function listDrawings(kidId: string, limit = 60): Promise<PracticeAttempt[]> {
+  if (pv.isPreview(kidId)) return pv.previewAttempts().filter((a) => a.level === 'draw').slice(0, limit).map((a) => pv.previewAttempt(a.id));
+  return check(
+    await supabase.from('practice_attempts').select('*').eq('kid_id', kidId).eq('level', 'draw')
+      .order('created_at', { ascending: false }).limit(limit),
+  );
 }
 
 export async function listVoices(): Promise<VoiceRecording[]> {

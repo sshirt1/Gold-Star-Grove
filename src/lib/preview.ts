@@ -28,7 +28,7 @@ function award(amount: number, reason: string, kind: 'earn' | 'bonus', practiceI
   });
 }
 const hasLedger = (a: PracticeAttempt, test: (l: LedgerEntry) => boolean) => s.ledger.some((l) => l.practice_id === a.id && test(l));
-const subjectOf = (level: string) => (level === 'he' || level === 'social' ? level : 'math');
+const subjectOf = (level: string) => (level === 'he' || level === 'social' || level === 'draw' ? level : 'math');
 
 function rate(subject: string, today: string) {
   const n = s.attempts.filter((a) => a.done_on === today && subjectOf(a.level) === subject && hasLedger(a, (l) => l.kind === 'earn')).length;
@@ -99,6 +99,26 @@ export function simFinishLang(r: { lang: string; topic: string; topicName: strin
   }
   const none = passed && awards.length === 0;
   return { id: a.id, awards, passed, capped: capped && none, rate: rt, subject_done: !capped && rt === 0 && none };
+}
+
+export function simFinishDraw(r: { topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown }): PracticeResult {
+  const today = todayStr();
+  const capped = s.attempts.filter((a) => a.topic === r.topic && a.done_on === today && hasLedger(a, (l) => l.amount > 0)).length >= 3;
+  const rt = rate('draw', today);
+  const a = insertAttempt({ level: 'draw', topic: r.topic, mode: 'quiz', difficulty: r.difficulty, score: r.score, total: r.total, passed: true, seconds: Math.round(r.seconds), details: r.details });
+  const awards: PracticeResult['awards'] = [];
+  if (r.difficulty === 'free') return { id: a.id, awards, passed: true, capped: false, rate: rt, subject_done: false };
+  const m = r.difficulty === 'easy' ? 'bronze' : r.difficulty === 'medium' ? 'silver' : 'gold';
+  if (addMedal(r.topic, m)) {
+    award(BONUS[m], `Drawing lesson: ${r.topicName} (first time)`, 'bonus', a.id);
+    awards.push({ reason: `${cap(m)} medal: new drawing!`, amount: BONUS[m], medal: m });
+  } else if (!capped && rt > 0) {
+    const amt = Math.ceil(5 * rt / 100);
+    award(amt, `Drawing: ${r.topicName}${rt === 50 ? ' (half stars)' : ''}`, 'earn', a.id);
+    awards.push({ reason: `Drew it again!${rt === 50 ? ' (half stars)' : ''}`, amount: amt });
+  }
+  const none = awards.length === 0;
+  return { id: a.id, awards, passed: true, capped: capped && none, rate: rt, subject_done: !capped && rt === 0 && none };
 }
 
 export function simFinishLearn(topic: string, difficulty: string, topicName: string): number {

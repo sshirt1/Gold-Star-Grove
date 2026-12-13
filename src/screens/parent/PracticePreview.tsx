@@ -14,7 +14,7 @@ export function PracticePreview({ onExit }: { onExit: () => void }) {
     return {
       id: PREVIEW_ID, parent_id: '', name: 'Preview', auth_user_id: null, login_username: null,
       avatar: DEFAULT_AVATAR, theme: { bg: 'sky', sound: true },
-      math_level: LEVELS[0].id, hebrew: true, hebrew_translit: true, social: true, created_at: new Date().toISOString(),
+      math_level: LEVELS[0].id, hebrew: true, hebrew_translit: true, social: true, drawing: true, created_at: new Date().toISOString(),
     };
   }, []);
   return (

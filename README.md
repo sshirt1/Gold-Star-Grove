@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills). All are safe to run again later; v2–v6 only add things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills), then [`supabase/v7.sql`](supabase/v7.sql) (Version 8: drawing). All are safe to run again later; v2–v7 only add things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -121,4 +121,15 @@ Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (th
 - **Every quiz now has at least 10 questions:** Kindergarten math went from 5 to 10, and Social skills from 8 to 10 (32 new picture stories). 1st grade and 5th grade honors were already 10, and Hebrew is 15.
 - **👀 Preview practice** (Parent mode → Kids → Preview practice): try any Math level, Hebrew or Social skills lesson and quiz exactly as a kid sees it. It has a 🔑 answer peek, a Skip button, and the real results screen showing what a kid would earn. Everything stays in memory. Nothing is saved, no stars are given, and the server is never called.
 - No database changes. Rollback: the V6 code is commit `2151ba9`.
+
+## Version 8: Drawing, and Hebrew without repeats
+
+- **Hebrew:** a quiz never asks the same word twice. Easy = 10 different words, Medium and Hard = up to 15. Added 4 colors and 4 numbers so every level has enough words.
+- **🎨 Drawing** (turn it on per kid: Parent mode → Kids → kid → ⚙️ Settings → 🎨 Drawing): 21 step-by-step lessons. Easy (ages 5+): sun, cat, fish, house, flower, snowman, ladybug. Medium (7+): puppy, butterfly, owl, rocket, turtle, cupcake, bunny. Hard (9+): a face with real proportions, a 3D gift box, horse, unicorn, sitting cat, girl standing, castle.
+  - Each step shows dotted guide lines to **trace**, or a small example to **copy** (Hard starts in copy mode). The kid must draw something before the next step. After the last step she colors it in with a paint bucket and crayons.
+  - Tools: crayon, paint bucket, eraser, 3 sizes, 14 colors, undo, clear. Works with a finger, a stylus or a mouse.
+  - **Free draw** and a **gallery** of everything she's drawn.
+  - **Stars:** first finish of a lesson wins its medal (🥉 +10, 🥈 +15, 🥇 +25); drawing it again +5 (3 a day per lesson; drawing has its own daily limit like other subjects). Free drawings get no stars. Parents see each drawing next to its stars in Approvals, and all of them in the kid's 🧮 Practice tab.
+  - Drawings are saved as strokes (no image files), so they take little space.
+- Rollback: the V7 code is commit `b92ca1e` (it ignores the drawing switch).
 

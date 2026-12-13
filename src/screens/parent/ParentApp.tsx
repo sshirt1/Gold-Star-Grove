@@ -10,6 +10,7 @@ import { HebrewVoices } from '../../components/HebrewVoices';
 import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
 import { PracticePreview } from './PracticePreview';
+import { DrawingThumb } from '../../components/DrawingThumb';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
 
 /** Join messages show once per app session, not every time Parent mode reopens. */
@@ -175,6 +176,7 @@ function Approvals({
               return (
                 <div key={e.id} className="approve-row">
                   {photo && <Photo path={photo} size={44} alt="Proof photo" />}
+                  {e.practice_id && e.practice_attempts?.level === 'draw' && <DrawingThumb attemptId={e.practice_id} />}
                   <div className="grow">
                     <span>{e.reason}</span>
                     <div className="muted small">{SOURCE_LABEL[sourceOf(e)]} · {niceDate(dayOf(e.created_at))}</div>

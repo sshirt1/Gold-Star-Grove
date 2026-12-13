@@ -12,6 +12,7 @@ import { bigCelebration, burst, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
 import { Hebrew } from './Hebrew';
 import { Social } from './Social';
+import { Draw } from './Draw';
 import { PreviewTools, starsNote } from './PreviewTools';
 
 type View = { type: 'home' } | { type: 'lesson'; topic: Topic } | { type: 'quiz'; topic: Topic; mode: 'quiz' | 'challenge'; n: number };
@@ -27,31 +28,32 @@ export function say(text: string) {
 }
 
 const SUBJECT_KEY = 'gsg-practice-subject';
-type Subject = 'math' | 'hebrew' | 'social';
+type Subject = 'math' | 'hebrew' | 'social' | 'draw';
 
 export function Practice() {
   const { kid, reload } = useKid();
   const level = levelById(kid.math_level);
   const he = !!kid.hebrew;
   const soc = !!kid.social;
+  const art = !!kid.drawing;
   const [subject, setSubject] = useState<Subject>(() => {
     try { return (localStorage.getItem(SUBJECT_KEY) as Subject) || 'math'; } catch { return 'math'; }
   });
   useEffect(() => { reload(['kid', 'practice']); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pickSubject = (x: Subject) => { setSubject(x); try { localStorage.setItem(SUBJECT_KEY, x); } catch { /* private mode */ } };
 
-  const on: Subject[] = [...(level ? ['math' as const] : []), ...(he ? ['hebrew' as const] : []), ...(soc ? ['social' as const] : [])];
+  const on: Subject[] = [...(level ? ['math' as const] : []), ...(he ? ['hebrew' as const] : []), ...(soc ? ['social' as const] : []), ...(art ? ['draw' as const] : [])];
   if (!on.length) {
     return (
       <div className="screen">
         <Empty emoji="🧮" title="Practice is almost ready!">
-          <p>Ask a grown-up to turn on math, Hebrew or social skills practice for you. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
+          <p>Ask a grown-up to turn on math, Hebrew, social skills or drawing for you. (Grown-ups: Parent mode → Kids → {kid.name} → ⚙️ Settings.)</p>
         </Empty>
       </div>
     );
   }
   const shown: Subject = on.includes(subject) ? subject : on[0];
-  const LABEL: Record<Subject, string> = { math: '🧮 Math', hebrew: '🇮🇱 Hebrew', social: '🤝 Social' };
+  const LABEL: Record<Subject, string> = { math: '🧮 Math', hebrew: '🇮🇱 Hebrew', social: '🤝 Social', draw: '🎨 Draw' };
   const seg = on.length > 1 ? (
     <div className="seg subject-seg">
       {on.map((x) => <button key={x} className={shown === x ? 'on' : ''} onClick={() => pickSubject(x)}>{LABEL[x]}</button>)}
@@ -59,6 +61,7 @@ export function Practice() {
   ) : null;
   if (shown === 'hebrew') return <Hebrew seg={seg} />;
   if (shown === 'social') return <Social seg={seg} />;
+  if (shown === 'draw') return <Draw seg={seg} />;
   return <MathPractice level={level!} seg={seg} />;
 }
 
@@ -72,7 +75,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
 
   const today = todayStr();
   const earnedIds = new Set(ledger.filter((l) => l.practice_id && l.kind === 'earn').map((l) => l.practice_id));
-  const subj = subjectToday(practice.filter((a) => a.level !== 'he' && a.level !== 'social' && a.done_on === today && earnedIds.has(a.id)).length);
+  const subj = subjectToday(practice.filter((a) => a.level !== 'he' && a.level !== 'social' && a.level !== 'draw' && a.done_on === today && earnedIds.has(a.id)).length);
 
   return (
     <div className="screen">
@@ -84,7 +87,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
           <p className="muted small">Learn a trick, then try a quiz. Every right answer earns a star!</p>
         </div>
         <div className="medal-total">
-          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-') && !x.topic.startsWith('soc-')).length}</span>)}
+          {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-') && !x.topic.startsWith('soc-') && !x.topic.startsWith('draw-')).length}</span>)}
         </div>
       </div>
       <p className={`subject-today ${subj.rate === 0 ? 'done' : ''}`}>{subj.text}</p>

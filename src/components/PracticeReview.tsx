@@ -9,6 +9,9 @@ import { Empty, Sheet } from './ui';
 import { DIFFS, HE_CATEGORIES } from '../practice/hebrew';
 import { SOC_LEVELS, SOC_UNITS } from '../social/units';
 import type { SocLog } from '../screens/kid/Social';
+import { ArtGrid } from '../screens/kid/Draw';
+import { DrawingDetail } from './DrawingThumb';
+import { ART_LESSONS } from '../art/lessons';
 import { fmtDuration, niceDate, fmtTime } from '../lib/dates';
 
 const HINT_LABEL = ['No hints', 'Used hint 1', 'Used step boxes', 'Shown the answer'];
@@ -18,10 +21,12 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
   const [list, setList] = useState<PracticeAttempt[] | null>(null);
   const [medals, setMedals] = useState<PracticeMedal[]>([]);
   const [open, setOpen] = useState<PracticeAttempt | null>(null);
+  const [drawings, setDrawings] = useState<PracticeAttempt[]>([]);
   const level = levelById(kid.math_level);
 
   useEffect(() => {
     Promise.all([api.listPractice(kid.id), api.listMedals(kid.id)]).then(([p, m]) => { setList(p); setMedals(m); }).catch(() => setList([]));
+    if (kid.drawing) api.listDrawings(kid.id, 40).then(setDrawings).catch(() => {});
   }, [kid.id]);
 
   return (
@@ -87,11 +92,22 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
         </section>
       )}
 
+      {kid.drawing && (
+        <section className="card">
+          <h2>🎨 Drawing</h2>
+          <p className="muted small">
+            Lessons finished: {medals.filter((m) => m.topic.startsWith('draw-')).length} of {ART_LESSONS.length}
+            {' '}· {(['bronze', 'silver', 'gold'] as const).map((m) => `${MEDAL_EMOJI[m]} ${medals.filter((x) => x.medal === m && x.topic.startsWith('draw-')).length}`).join('  ')}
+          </p>
+          {drawings.length ? <ArtGrid items={drawings} onOpen={setOpen} /> : <p className="muted small">No drawings yet.</p>}
+        </section>
+      )}
+
       <section className="card">
         <h2>Quizzes</h2>
         {list === null && <p className="muted">Loading…</p>}
         {list && !list.length && <Empty emoji="✏️" title="No quizzes yet"><p>When {kid.name} finishes a quiz, you can review every answer here.</p></Empty>}
-        {list?.map((a) => (
+        {list?.filter((a) => a.level !== 'draw').map((a) => (
           <button key={a.id} className="quiz-row" onClick={() => setOpen(a)}>
             <span className={`score-pill ${a.passed ? 'pass' : ''}`}>{a.score}/{a.total}</span>
             <span className="grow">
@@ -103,7 +119,7 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
         ))}
       </section>
 
-      <Sheet open={!!open} onClose={() => setOpen(null)} title={open ? `${topicName(open.topic)} · ${open.score}/${open.total}` : ''}>
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open ? (open.level === 'draw' ? topicName(open.topic) : `${topicName(open.topic)} · ${open.score}/${open.total}`) : ''}>
         {open && <AttemptReview attempt={open} />}
       </Sheet>
     </>
@@ -115,6 +131,7 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
   useEffect(() => { api.getPracticeAttempt(attempt.id).then(setFull).catch(() => setFull(attempt)); }, [attempt]);
   if (!full) return <p className="muted">Loading…</p>;
   const det = full.details as { questions?: QuestionLog[]; kind?: string; items?: SocLog[] } | undefined;
+  if (det?.kind === 'draw') return <DrawingDetail a={full} />;
   if (det?.kind === 'social') return <SocialReview attempt={full} items={det.items || []} />;
   const qs = det?.questions || [];
   const lang = det?.kind === 'hebrew';

@@ -295,6 +295,14 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
       </section>
 
       <section className="card">
+        <h2>🎨 Drawing</h2>
+        <label className="toggle"><input type="checkbox" checked={!!kid.drawing} disabled={busy}
+          onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { drawing: on }); setKid({ ...kid, drawing: on }); }, on ? 'Drawing turned on' : 'Drawing turned off'); }} />
+          <span>Drawing lessons for {kid.name}</span></label>
+        <p className="muted small">21 step-by-step drawing lessons (Easy for ages 5+, Medium 7+, Hard 9+), plus free drawing and a gallery. The first time a lesson is finished it wins a medal (+10 / +15 / +25). You’ll see each drawing when you approve its stars, and all of them in the 🧮 Practice tab.</p>
+      </section>
+
+      <section className="card">
         <h2>🔢 PIN for the family device</h2>
         <p className="muted small">{hasPin ? 'A PIN is set.' : 'No PIN. Anyone can open this profile on the family device.'}</p>
         <div className="row">
