@@ -878,3 +878,6 @@ input[type='checkbox'] { width: auto; }
 .art-thumb small { font-size: 12px; font-weight: 700; }
 .drawing-thumb { flex-shrink: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #fff; padding: 0; cursor: pointer; }
 .drawing-thumb img { width: 100%; height: 100%; display: block; }
+/* iPad: no text-selection popup or double-tap zoom while drawing */
+.draw, .draw * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.draw-tools, .draw-colors, .art-bottom, .art-instr { touch-action: manipulation; }

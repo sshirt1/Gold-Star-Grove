@@ -13,7 +13,7 @@ export const PALETTE = [
   '#222233', '#8a8f99', '#e63946', '#ff9f43', '#ffd23f', '#3fae5a', '#1f7a3a',
   '#8fd3ff', '#2f6fe0', '#8e5bd8', '#ff8cc6', '#8d6748', '#f2c9a0', '#ffffff',
 ];
-export const SIZES = [6, 14, 30];
+export const SIZES = [8, 18, 34];
 export const ERASER = '#ffffff';
 export const MAX_OPS = 1500;
 

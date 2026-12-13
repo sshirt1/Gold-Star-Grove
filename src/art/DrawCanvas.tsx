@@ -19,6 +19,8 @@ export function DrawCanvas({ ops, onChange, overlay, tool: toolIn, onTool, reser
   const [color, setColor] = useState(PALETTE[0]);
   const [width, setWidth] = useState(SIZES[1]);
   const live = useRef<number[] | null>(null);
+  const activeId = useRef<number | null>(null);
+  const penSeen = useRef(false);
   const drawn = useRef<Op[]>([]);
 
   useLayoutEffect(() => {
@@ -43,7 +45,11 @@ export function DrawCanvas({ ops, onChange, overlay, tool: toolIn, onTool, reser
     drawn.current = ops;
   }, [ops]);
 
-  const pt = (e: React.PointerEvent) => {
+  const endStroke = () => {
+    const d = live.current; live.current = null; activeId.current = null;
+    if (d) onChange([...ops, { t: 'p', c: penColor, w: width, p: d }]);
+  };
+  const pt = (e: { clientX: number; clientY: number }) => {
     const r = cv.current!.getBoundingClientRect();
     return [Math.round(((e.clientX - r.left) * ART) / r.width), Math.round(((e.clientY - r.top) * ART) / r.height)];
   };
@@ -55,28 +61,37 @@ export function DrawCanvas({ ops, onChange, overlay, tool: toolIn, onTool, reser
       <div className="draw-paper" style={{ width: size, height: size }}>
         <canvas ref={cv} width={ART} height={ART} style={{ width: size, height: size, touchAction: 'none' }}
           onPointerDown={(e) => {
-            if (full) return;
+            // One finger at a time: a palm or second finger is ignored while a line is being drawn.
+            if (full || activeId.current !== null) return;
+            // Once a stylus (e.g. Apple Pencil) is used, fingers on the paper are ignored: palm rejection.
+            if (e.pointerType === 'pen') penSeen.current = true;
+            else if (e.pointerType === 'touch' && penSeen.current) return;
+            if (!e.isPrimary && e.pointerType === 'touch') return;
             const [x, y] = pt(e);
             if (tool === 'fill') { onChange([...ops, { t: 'f', c: color, x, y }]); return; }
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* fine */ }
+            activeId.current = e.pointerId;
             live.current = [x, y];
-            const ctx = cv.current!.getContext('2d')!;
-            drawStroke(ctx, { t: 'p', c: penColor, w: width, p: [x, y] });
+            drawStroke(cv.current!.getContext('2d')!, { t: 'p', c: penColor, w: width, p: [x, y] });
           }}
           onPointerMove={(e) => {
-            const d = live.current; if (!d) return;
-            const [x, y] = pt(e);
-            const lx = d[d.length - 2], ly = d[d.length - 1];
-            if (Math.abs(x - lx) + Math.abs(y - ly) < 4) return;
-            d.push(x, y);
-            drawStroke(cv.current!.getContext('2d')!, { t: 'p', c: penColor, w: width, p: [lx, ly, x, y] });
+            const d = live.current; if (!d || e.pointerId !== activeId.current) return;
+            // Fast strokes: use every point the screen recorded (smooth lines on 120 Hz iPads).
+            const evs = (e.nativeEvent.getCoalescedEvents?.() as PointerEvent[] | undefined)?.length ? e.nativeEvent.getCoalescedEvents() : [e.nativeEvent];
+            const ctx = cv.current!.getContext('2d')!;
+            for (const ev of evs) {
+              const [x, y] = pt(ev);
+              const lx = d[d.length - 2], ly = d[d.length - 1];
+              if (Math.abs(x - lx) + Math.abs(y - ly) < 4) continue;
+              d.push(x, y);
+              drawStroke(ctx, { t: 'p', c: penColor, w: width, p: [lx, ly, x, y] });
+            }
           }}
-          onPointerUp={() => {
-            const d = live.current; live.current = null;
-            if (!d) return;
-            onChange([...ops, { t: 'p', c: penColor, w: width, p: d }]);
-          }}
-          onPointerCancel={() => { live.current = null; renderArt(cv.current!.getContext('2d')!, ops); drawn.current = ops; }}
+          onPointerUp={(e) => { if (e.pointerId === activeId.current) endStroke(); }}
+          // iPadOS sometimes interrupts a touch (a system gesture): keep the line drawn so far.
+          onPointerCancel={(e) => { if (e.pointerId === activeId.current) endStroke(); }}
+          onLostPointerCapture={(e) => { if (e.pointerId === activeId.current) endStroke(); }}
+          onContextMenu={(e) => e.preventDefault()}
         />
         {overlay && <svg className="draw-overlay" viewBox="0 0 400 400" width={size} height={size} aria-hidden>{overlay}</svg>}
       </div>
