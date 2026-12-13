@@ -6,13 +6,14 @@ import {
   DIFFS, HE_CATEGORIES, choiceLabel, hePass, describe, makeHebrewQuiz, poolFor, wordKey,
   type Difficulty, type HeCategory, type HeQuestion, type HeWord,
 } from '../../practice/hebrew';
-import { DAILY_CAP, MEDAL_EMOJI, subjectToday } from '../../practice/levels';
+import { DAILY_CAP, MEDAL_EMOJI, earnNeeded, subjectToday } from '../../practice/levels';
 import type { QuestionLog } from '../../practice/types';
 import { speakHe, stopSpeaking, useHebrewVoice, useRecordings } from '../../practice/speak';
 import { ProgressBar, useAction, useToast } from '../../components/ui';
 import { PreviewTools, starsNote } from './PreviewTools';
 import { bigCelebration, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
+import { toTop, useFocusMode } from '../../lib/focus';
 
 type View = { type: 'home' } | { type: 'learn'; cat: HeCategory; d: Difficulty } | { type: 'quiz'; cat: HeCategory; d: Difficulty; n: number };
 
@@ -142,6 +143,7 @@ function LevelSeg({ d, onChange }: { d: Difficulty; onChange: (d: Difficulty) =>
 function LearnView({ cat, d: d0, tr, urls, onBack, onQuiz }: {
   cat: HeCategory; d: Difficulty; tr: boolean; urls: Record<string, string>; onBack: () => void; onQuiz: (d: Difficulty) => void;
 }) {
+  useFocusMode();
   const { kid, learned, reload } = useKid();
   const toast = useToast();
   const [d, setD] = useState<Difficulty>(d0);
@@ -214,6 +216,7 @@ function LearnView({ cat, d: d0, tr, urls, onBack, onQuiz }: {
 function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
   cat: HeCategory; d: Difficulty; tr: boolean; urls: Record<string, string>; onBack: () => void; onAgain: () => void; onLearn: () => void;
 }) {
+  useFocusMode();
   const { kid, reload, preview } = useKid();
   const [qs] = useState<HeQuestion[]>(() => makeHebrewQuiz(cat, d));
   const [i, setI] = useState(0);
@@ -240,7 +243,7 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
   const next = (log: QuestionLog) => {
     const all = [...logs, log];
     setLogs(all);
-    if (i + 1 < qs.length) { setI(i + 1); setWrong([]); setStage('ask'); return; }
+    if (i + 1 < qs.length) { toTop(); setI(i + 1); setWrong([]); setStage('ask'); return; }
     const s = all.filter((l) => l.correct).length;
     setScore(s);
     run(async () => {
@@ -289,13 +292,14 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
           <p className="score-big">{score} / {logs.length}</p>
           <ProgressBar value={score / logs.length} color={result.passed ? '#24a148' : 'var(--gold)'} />
           {!result.passed && <p className="muted">Get {hePass(logs.length)} right to pass. Hear the words again, then have another go!</p>}
+          {score < earnNeeded(logs.length) && <p className="muted small">Stars start at {earnNeeded(logs.length)} right answers.</p>}
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
               <p className="muted small">{starsNote(preview, stars)}</p>
             </div>
           )}
-          {result.passed && !result.awards.length && (result.subject_done
+          {!result.awards.length && (result.capped || result.subject_done) && (result.subject_done
             ? <p className="muted small">You’ve used up today’s Hebrew quiz stars, so this one is just for practice. Stars come back tomorrow! 🌙</p>
             : <p className="muted small">You did {DAILY_CAP} star quizzes on {cat.name} today, so this one is just for practice. Try another category, or come back tomorrow!</p>)}
           <div className="form-actions center wrap">

@@ -881,3 +881,37 @@ input[type='checkbox'] { width: auto; }
 /* iPad: no text-selection popup or double-tap zoom while drawing */
 .draw, .draw * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .draw-tools, .draw-colors, .art-bottom, .art-instr { touch-action: manipulation; }
+
+/* V9: quiz score badge in approvals */
+.score-btn { border: 0; cursor: pointer; min-height: 36px; font-family: inherit; flex-shrink: 0; }
+/* Full-screen quizzes, lessons and drawing: no tab bar (see src/lib/focus.ts) */
+body.focus-mode .tabbar { display: none; }
+body.focus-mode .app-bg { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
+/* V9: the 0–10 number buttons fit in two rows so they never sit below the screen */
+.num-buttons { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.num-btn { font-size: 30px; padding: 12px 0; border-radius: 16px; min-height: 58px; }
+@media (min-width: 600px) { .num-btn { font-size: 38px; min-height: 76px; } }
+/* Parent preview: the explanation card steps aside during a quiz so the screen matches a kid's */
+body.focus-mode .preview-mode .preview-panel { display: none; }
+/* V9: short phone screens (iPhone SE / mini in Safari): tighter quiz layout so the answer pads fit */
+@media (max-height: 760px) {
+  .quiz-top { margin-bottom: 6px; }
+  .quiz-card { margin-bottom: 8px; }
+  .card.quiz-card { padding: 14px; }
+  .keypad { gap: 6px; margin-bottom: 8px; }
+  .keypad button { padding: 7px 0; font-size: 22px; }
+  .keypad .kp-sm, .keypad .kp-go { padding: 6px 0; }
+  .keypad.little-keypad button { min-height: 46px; font-size: 24px; }
+  .num-btn { min-height: 52px; padding: 8px 0; }
+}
+@media (max-height: 760px) {
+  /* 1st-grade keypad in 4 rows instead of 5: 7 8 9 ⌫ / 4 5 6 C / 1 2 3 0 / Check */
+  .keypad.little-keypad { grid-template-columns: repeat(4, 1fr); }
+  .keypad.little-keypad button:nth-child(1) { order: 1; } .keypad.little-keypad button:nth-child(2) { order: 2; }
+  .keypad.little-keypad button:nth-child(3) { order: 3; } .keypad.little-keypad button:nth-child(12) { order: 4; }
+  .keypad.little-keypad button:nth-child(4) { order: 5; } .keypad.little-keypad button:nth-child(5) { order: 6; }
+  .keypad.little-keypad button:nth-child(6) { order: 7; } .keypad.little-keypad button:nth-child(10) { order: 8; }
+  .keypad.little-keypad button:nth-child(7) { order: 9; } .keypad.little-keypad button:nth-child(8) { order: 10; }
+  .keypad.little-keypad button:nth-child(9) { order: 11; } .keypad.little-keypad button:nth-child(11) { order: 12; }
+  .keypad.little-keypad .kp-go { order: 13; grid-column: 1 / -1; }
+}

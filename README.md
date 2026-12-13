@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills), then [`supabase/v7.sql`](supabase/v7.sql) (Version 8: drawing). All are safe to run again later; v2–v7 only add things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills), then [`supabase/v7.sql`](supabase/v7.sql) (Version 8: drawing), then [`supabase/v8.sql`](supabase/v8.sql) (Version 9: fairer quiz stars). All are safe to run again later; v2–v8 only add or update things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -121,6 +121,23 @@ Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (th
 - **Every quiz now has at least 10 questions:** Kindergarten math went from 5 to 10, and Social skills from 8 to 10 (32 new picture stories). 1st grade and 5th grade honors were already 10, and Hebrew is 15.
 - **👀 Preview practice** (Parent mode → Kids → Preview practice): try any Math level, Hebrew or Social skills lesson and quiz exactly as a kid sees it. It has a 🔑 answer peek, a Skip button, and the real results screen showing what a kid would earn. Everything stays in memory. Nothing is saved, no stars are given, and the server is never called.
 - No database changes. Rollback: the V6 code is commit `2151ba9`.
+
+## Version 9: Fairer quiz stars, scores in approvals
+
+- **One star table for every quiz.** Stars per right answer depend on how hard the material is, plus a small bonus for passing (80%). At least half right is needed to earn anything. Medals are unchanged (🥉 +10, 🥈 +15, 🥇 +25, once each).
+
+  | Quiz | Per right answer | Pass bonus | Perfect 10-question quiz |
+  |---|---|---|---|
+  | Math, Kindergarten | ½ | +2 | 7 ★ |
+  | Math, 1st grade | 0.6 | +2 | 8 ★ |
+  | Math, 5th grade honors | ¾ | +2 | 10 ★ |
+  | Hebrew Easy / Medium / Hard | ¼ / 0.3 / 0.4 | +1 | 4 ★ (Easy, 10 words) · 6 ★ (Medium, 15) · 7 ★ (Hard, 15) |
+  | Social Easy / Medium / Hard (7 pick questions) | 0.4 / 0.45 / 0.6 | +1 | 4 / 4 / 5 ★ |
+
+  Half-star time (after 4 quizzes a day in a subject) halves these. The numbers live in `quiz_star_value` / `quiz_pass_bonus` in `supabase/v8.sql` (and `starValue100` / `passBonus` in `src/practice/levels.ts` for preview mode).
+- **One approval line per quiz**, with the score in it, e.g. “Practice: Adding to 10 (9/10 · passed)”.
+- **Score badge in Approvals.** Each quiz shows its score (green when passed). Tap it to see every question, what your child answered, and the right answer.
+- **Full-screen quizzes on phones.** While a quiz, lesson or drawing is open, the bottom tab bar is hidden so it can never cover an answer (and can't be tapped by accident). The ✕ / back buttons leave as before. The 0–10 number buttons now fit in two rows, keypads are tighter on short screens, each new question starts at the top, and the Next button scrolls into view after an answer. Checked on iPhone SE, 12 mini, 15 Pro Max (Safari and home-screen app), Galaxy S24 and a narrow 320px Android.
 
 ## Version 8: Drawing, and Hebrew without repeats
 

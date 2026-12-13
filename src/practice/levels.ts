@@ -42,3 +42,23 @@ export function subjectToday(n: number): { rate: 100 | 50 | 0; text: string } {
   }
   return { rate: 0, text: '🌙 Quiz stars are done for today. Practice is still great, and medals still count! Stars come back tomorrow.' };
 }
+
+/** Stars per right answer, in hundredths (matches quiz_star_value in supabase/v8.sql). */
+export function starValue100(level: string, difficulty?: string | null): number {
+  if (level === 'k') return 50;
+  if (level === 'g1') return 60;
+  if (level === 'g5h') return 75;
+  if (level === 'he') return difficulty === 'hard' ? 40 : difficulty === 'medium' ? 30 : 25;
+  if (level === 'social') return difficulty === 'hard' ? 60 : difficulty === 'medium' ? 45 : 40;
+  return 50;
+}
+export const passBonus = (level: string) => (level === 'he' || level === 'social' ? 1 : 2);
+/** Stars for one quiz (matches quiz_stars in supabase/v8.sql): nothing under half right. */
+export function quizStars(level: string, difficulty: string | null, score: number, total: number, rate: number): { right: number; pass: number } {
+  if (score * 2 < total || rate <= 0) return { right: 0, pass: 0 };
+  const right = Math.round((score * starValue100(level, difficulty) * rate) / 10000);
+  const pass = score * 10 >= total * 8 ? Math.round((passBonus(level) * rate) / 100) : 0;
+  return { right, pass };
+}
+/** What a kid needs to see after a quiz that earned nothing. */
+export const earnNeeded = (total: number) => Math.ceil(total / 2);

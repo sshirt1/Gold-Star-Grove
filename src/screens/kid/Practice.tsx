@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useKid } from './KidContext';
 import * as api from '../../lib/api';
 import type { PracticeResult } from '../../lib/types';
-import { DAILY_CAP, MEDAL_EMOJI, levelById, subjectToday } from '../../practice/levels';
+import { DAILY_CAP, MEDAL_EMOJI, earnNeeded, levelById, subjectToday } from '../../practice/levels';
 import type { Level, Problem, QuestionLog, Topic } from '../../practice/types';
 import { sameValue } from '../../practice/num';
 import { BlocksPic, ClockPic, ShapePic } from '../../practice/Shapes';
@@ -14,6 +14,7 @@ import { Hebrew } from './Hebrew';
 import { Social } from './Social';
 import { Draw } from './Draw';
 import { PreviewTools, starsNote } from './PreviewTools';
+import { reveal, toTop, useFocusMode } from '../../lib/focus';
 
 type View = { type: 'home' } | { type: 'lesson'; topic: Topic } | { type: 'quiz'; topic: Topic; mode: 'quiz' | 'challenge'; n: number };
 
@@ -84,7 +85,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
         <div className="hero-text">
           <p className="muted">{level.emoji} {level.name} math</p>
           <h1>Practice</h1>
-          <p className="muted small">Learn a trick, then try a quiz. Every right answer earns a star!</p>
+          <p className="muted small">Learn a trick, then try a quiz. Right answers earn stars, and harder levels earn more!</p>
         </div>
         <div className="medal-total">
           {(['gold', 'silver', 'bronze'] as const).map((m) => <span key={m}>{MEDAL_EMOJI[m]} {medals.filter((x) => x.medal === m && !x.topic.startsWith('he-') && !x.topic.startsWith('soc-') && !x.topic.startsWith('draw-')).length}</span>)}
@@ -142,6 +143,7 @@ function MathPractice({ level, seg }: { level: Level; seg: React.ReactNode }) {
 // Lesson: the trick + worked examples revealed one step at a time
 // ---------------------------------------------------------------------
 function LessonView({ level, topic, onBack, onQuiz }: { level: Level; topic: Topic; onBack: () => void; onQuiz: () => void }) {
+  useFocusMode();
   const [examples, setExamples] = useState<Problem[]>(() => [topic.gen(false)]);
   const [shown, setShown] = useState(0);
   const ex = examples[examples.length - 1];
@@ -225,6 +227,7 @@ function makeSet(topic: Topic, ch: boolean, n: number) {
 }
 
 function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic: Topic; mode: 'quiz' | 'challenge'; onBack: () => void; onAgain: () => void }) {
+  useFocusMode();
   const { kid, reload, preview } = useKid();
   const little = !!level.little;
   const typed = !little || !!level.keypad; // typed answers on a keypad (not the 0–10 buttons)
@@ -346,7 +349,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
     const all = [...logs, log];
     setLogs(all);
     if (i + 1 < problems.length) {
-      setI(i + 1); setStage('try1'); setInput(''); setTries([]); setHints(0); setHint(''); setPad(null); setActive(-1); setPadBig(false);
+      toTop(); setI(i + 1); setStage('try1'); setInput(''); setTries([]); setHints(0); setHint(''); setPad(null); setActive(-1); setPadBig(false);
       setStepVals([]); setStepGot([]); setStepDone([]);
       return;
     }
@@ -375,6 +378,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
           <p className="score-big">{finalScore} / {total}</p>
           <ProgressBar value={finalScore / total} color={result.passed ? 'var(--good, #24a148)' : 'var(--gold)'} />
           {!result.passed && <p className="muted">Get {Math.ceil(total * 0.8)} right to pass. Try the lesson again, then have another go!</p>}
+          {finalScore < earnNeeded(total) && <p className="muted small">Stars start at {earnNeeded(total)} right answers.</p>}
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
@@ -485,7 +489,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
 
       {/* input pads */}
       {keypadNumbers && answering && (
-        <div className="num-buttons">
+        <div className="num-buttons" key={`n${hints}`} ref={hints ? reveal : undefined}>
           {Array.from({ length: 11 }, (_, n) => String(n)).map((n) => (
             <button key={n} className={`num-btn ${tries.includes(n) ? 'tried' : ''}`} disabled={tries.includes(n)} onClick={() => submit(n)}>{n}</button>
           ))}
@@ -493,14 +497,14 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
       )}
       {typed && (answering || (stage === 'steps' && active >= 0 && !p.steps?.[active]?.choices)) && !(answering && p.choices) && (
         little ? (
-          <div className="keypad little-keypad">
+          <div className="keypad little-keypad" key={`l${hints}`} ref={hints ? reveal : undefined}>
             {['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫'].map((k) => (
               <button key={k} onClick={() => type(k)} className={k === '⌫' || k === 'C' ? 'kp-del' : ''} aria-label={k === 'C' ? 'Clear' : k === '⌫' ? 'Delete' : k}>{k}</button>
             ))}
             <button className="kp-go" onClick={enter} disabled={busy}>Check ✓</button>
           </div>
         ) : (
-          <div className="keypad">
+          <div className="keypad" key={`k${hints}`} ref={hints ? reveal : undefined}>
             {['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', '⌫'].map((k) => (
               <button key={k} onClick={() => type(k)} className={k === '⌫' ? 'kp-del' : ''}>{k}</button>
             ))}
@@ -511,7 +515,7 @@ function QuizView({ level, topic, mode, onBack, onAgain }: { level: Level; topic
         )
       )}
       {(stage === 'right' || stage === 'shown') && (
-        <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < problems.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>
+        <button ref={reveal} className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < problems.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>
       )}
 
       {typed && (

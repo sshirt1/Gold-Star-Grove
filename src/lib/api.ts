@@ -257,7 +257,7 @@ export async function listLedger(kidId: string): Promise<LedgerEntry[]> {
 export async function listPendingLedger(): Promise<PendingEntry[]> {
   return check(
     await supabase.from('point_ledger')
-      .select('*, assignments(title, photo_path), chore_completions(photo_path), practice_attempts(level)')
+      .select('*, assignments(title, photo_path), chore_completions(photo_path), practice_attempts(id, kid_id, level, topic, mode, difficulty, score, total, passed, seconds, done_on, created_at)')
       .eq('status', 'pending').order('created_at'),
   );
 }

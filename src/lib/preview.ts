@@ -5,6 +5,7 @@
  */
 import type { LedgerEntry, PracticeAttempt, PracticeLearned, PracticeMedal, PracticeResult } from './types';
 import { todayStr } from './dates';
+import { quizStars } from '../practice/levels';
 
 export const PREVIEW_ID = 'preview';
 export const isPreview = (kidId: string) => kidId === PREVIEW_ID;
@@ -55,15 +56,13 @@ export function simFinishPractice(r: { level: string; topic: string; topicName: 
   const half = rt === 50 ? ' · half stars' : '';
   const a = insertAttempt({ level: r.level, topic: r.topic, mode: r.mode, score: r.score, total: r.total, passed, seconds: Math.round(r.seconds), details: r.details });
   const awards: PracticeResult['awards'] = [];
-  if (!capped && rt > 0 && r.score > 0) {
-    const amt = Math.ceil(r.score * rt / 100);
-    award(amt, `Practice: ${r.topicName} (${r.score}/${r.total}${half})`, 'earn', a.id);
-    awards.push({ reason: `${r.score} right answers${half}`, amount: amt });
-  }
-  if (!capped && rt > 0 && passed) {
-    const amt = Math.ceil(5 * rt / 100);
-    award(amt, `Quiz passed: ${r.topicName}${half}`, 'bonus', a.id);
-    awards.push({ reason: `Passed the quiz!${half}`, amount: amt });
+  if (!capped) {
+    const st = quizStars(r.level, null, r.score, r.total, rt);
+    if (st.right + st.pass > 0) {
+      award(st.right + st.pass, `Practice: ${r.topicName} (${r.score}/${r.total}${passed ? ' · passed' : ''}${half})`, 'earn', a.id);
+      awards.push({ reason: `${r.score} right answers${half}`, amount: st.right });
+      if (st.pass) awards.push({ reason: `Passed the quiz!${half}`, amount: st.pass });
+    }
   }
   if (passed) {
     const passes = s.attempts.filter((x) => x.topic === r.topic && x.passed).length;
@@ -82,23 +81,28 @@ export function simFinishPractice(r: { level: string; topic: string; topicName: 
 export function simFinishLang(r: { lang: string; topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown }): PracticeResult {
   const today = todayStr();
   const passed = r.score * 10 >= r.total * 8;
-  const capped = s.attempts.filter((a) => a.topic === r.topic && a.done_on === today && hasLedger(a, (l) => l.amount > 0)).length >= 3;
+  const capped = s.attempts.filter((a) => a.topic === r.topic && a.done_on === today && hasLedger(a, (l) => l.kind === 'earn')).length >= 3;
   const rt = rate(r.lang, today);
+  const half = rt === 50 ? ' · half stars' : '';
   const a = insertAttempt({ level: r.lang, topic: r.topic, mode: 'quiz', difficulty: r.difficulty, score: r.score, total: r.total, passed, seconds: Math.round(r.seconds), details: r.details });
   const awards: PracticeResult['awards'] = [];
+  if (!capped) {
+    const st = quizStars(r.lang, r.difficulty, r.score, r.total, rt);
+    if (st.right + st.pass > 0) {
+      award(st.right + st.pass, `${r.lang === 'social' ? 'Social quiz: ' : 'Hebrew quiz: '}${r.topicName} (${cap(r.difficulty)} · ${r.score}/${r.total}${passed ? ' · passed' : ''}${half})`, 'earn', a.id);
+      awards.push({ reason: `${r.score} right answers${half}`, amount: st.right });
+      if (st.pass) awards.push({ reason: `Passed the quiz!${half}`, amount: st.pass });
+    }
+  }
   if (passed) {
     const m = r.difficulty === 'easy' ? 'bronze' : r.difficulty === 'medium' ? 'silver' : 'gold';
     if (addMedal(r.topic, m)) {
       award(BONUS[m], `${cap(m)} medal: ${r.topicName} (${cap(r.difficulty)})`, 'bonus', a.id);
       awards.push({ reason: `${cap(m)} medal!`, amount: BONUS[m], medal: m });
-    } else if (!capped && rt > 0) {
-      const amt = Math.ceil(10 * rt / 100);
-      award(amt, `${r.lang === 'social' ? 'Quiz passed: ' : 'Hebrew quiz passed: '}${r.topicName} (${cap(r.difficulty)}${rt === 50 ? ' · half stars' : ''})`, 'earn', a.id);
-      awards.push({ reason: `Passed the quiz!${rt === 50 ? ' (half stars)' : ''}`, amount: amt });
     }
   }
-  const none = passed && awards.length === 0;
-  return { id: a.id, awards, passed, capped: capped && none, rate: rt, subject_done: !capped && rt === 0 && none };
+  const half2 = r.score * 2 >= r.total;
+  return { id: a.id, awards, passed, capped: capped && half2, rate: rt, subject_done: !capped && rt === 0 && half2 };
 }
 
 export function simFinishDraw(r: { topic: string; topicName: string; difficulty: string; score: number; total: number; seconds: number; details: unknown }): PracticeResult {

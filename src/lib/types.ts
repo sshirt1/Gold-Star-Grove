@@ -93,7 +93,7 @@ export interface LedgerEntry {
 /** A pending entry joined with what it was earned for (for the approval screen). */
 export interface PendingEntry extends LedgerEntry {
   assignments?: { title: string; photo_path: string | null } | null;
-  practice_attempts?: { level: string } | null;
+  practice_attempts?: Omit<PracticeAttempt, 'details'> | null;
   chore_completions?: { photo_path: string | null } | null;
 }
 

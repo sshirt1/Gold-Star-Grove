@@ -10,6 +10,7 @@ import { Sheet, useAction, useToast } from '../../components/ui';
 import { bigCelebration, sounds } from '../../lib/fx';
 import { niceDate, todayStr } from '../../lib/dates';
 import { starsNote } from './PreviewTools';
+import { useFocusMode } from '../../lib/focus';
 
 type View = { type: 'home' } | { type: 'lesson'; lesson: ArtLesson; n: number } | { type: 'free'; n: number } | { type: 'gallery' };
 
@@ -109,6 +110,7 @@ export function Draw({ seg }: { seg: React.ReactNode }) {
 type Stage = 'steps' | 'color';
 
 function LessonView({ lesson, onBack, onAgain, onGallery }: { lesson: ArtLesson; onBack: () => void; onAgain: () => void; onGallery: () => void }) {
+  useFocusMode();
   const { kid, reload, preview } = useKid();
   const lv = ART_LEVELS.find((x) => x.id === lesson.level)!;
   const n = lesson.steps.length;
@@ -261,6 +263,7 @@ function GuideOverlay({ lesson, upTo, current }: { lesson: ArtLesson; upTo: numb
 // Free drawing
 // ---------------------------------------------------------------------
 function FreeDraw({ onBack, onGallery }: { onBack: () => void; onGallery: () => void }) {
+  useFocusMode();
   const { kid, reload } = useKid();
   const [ops, setOps] = useState<Op[]>([]);
   const [saved, setSaved] = useState(false);

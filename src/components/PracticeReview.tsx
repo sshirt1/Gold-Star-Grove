@@ -126,6 +126,22 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
   );
 }
 
+/** Score badge for a quiz (approvals list). Tap to see every answer. */
+export function QuizScoreButton({ attempt }: { attempt: PracticeAttempt }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className={`score-pill score-btn ${attempt.passed ? 'pass' : ''}`} onClick={() => setOpen(true)}
+        title="See the answers" aria-label={`Score ${attempt.score} out of ${attempt.total}. See the answers`}>
+        {attempt.score}/{attempt.total}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`${topicName(attempt.topic)} · ${attempt.score}/${attempt.total}`}>
+        {open && <AttemptReview attempt={attempt} />}
+      </Sheet>
+    </>
+  );
+}
+
 function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
   const [full, setFull] = useState<PracticeAttempt | null>(null);
   useEffect(() => { api.getPracticeAttempt(attempt.id).then(setFull).catch(() => setFull(attempt)); }, [attempt]);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useKid } from './KidContext';
 import * as api from '../../lib/api';
 import type { PracticeResult } from '../../lib/types';
-import { DAILY_CAP, MEDAL_EMOJI, subjectToday } from '../../practice/levels';
+import { DAILY_CAP, MEDAL_EMOJI, earnNeeded, subjectToday } from '../../practice/levels';
 import { SOC_LEVELS, SOC_UNITS, makeSocQuiz, socPassNeeded, type Level, type SocItem, type Unit } from '../../social/units';
 import type { Choice, LearnCard } from '../../social/types';
 import { SceneView } from '../../social/Scene';
@@ -10,6 +10,7 @@ import { ProgressBar, useAction, useToast } from '../../components/ui';
 import { PreviewTools, starsNote } from './PreviewTools';
 import { bigCelebration, praise, sounds } from '../../lib/fx';
 import { todayStr } from '../../lib/dates';
+import { reveal, toTop, useFocusMode } from '../../lib/focus';
 
 type View = { type: 'home' } | { type: 'learn'; unit: Unit; d: Level } | { type: 'quiz'; unit: Unit; d: Level; n: number };
 
@@ -125,6 +126,7 @@ function LevelSeg({ d, onChange }: { d: Level; onChange: (d: Level) => void }) {
 // Learn: strategy cards, like a social skills group lesson
 // ---------------------------------------------------------------------
 function LearnView({ unit, d: d0, onBack, onQuiz }: { unit: Unit; d: Level; onBack: () => void; onQuiz: (d: Level) => void }) {
+  useFocusMode();
   const { kid, learned, reload } = useKid();
   const toast = useToast();
   const [d, setD] = useState<Level>(d0);
@@ -198,6 +200,7 @@ function CheckIt({ check }: { check: NonNullable<LearnCard['check']> }) {
 type Stage = 'try1' | 'try2' | 'right' | 'shown' | 'typing' | 'compare';
 
 function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level; onBack: () => void; onAgain: () => void; onLearn: () => void }) {
+  useFocusMode();
   const { kid, reload, preview } = useKid();
   const [items] = useState(() => makeSocQuiz(unit, d));
   const [i, setI] = useState(0);
@@ -237,7 +240,7 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
     setLogs(all);
     if (i + 1 < items.length) {
       const n = items[i + 1];
-      setI(i + 1); setTries([]); setTyped(['', '']); setMatched(new Set());
+      toTop(); setI(i + 1); setTries([]); setTyped(['', '']); setMatched(new Set());
       setStage(n.kind === 'choice' ? 'try1' : 'typing');
       return;
     }
@@ -267,13 +270,14 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
           <p className="muted small">right on the first try{wrote ? ` · plus ${wrote} of your own idea${wrote === 1 ? '' : 's'} ✍️` : ''}</p>
           <ProgressBar value={score / Math.max(1, choiceTotal)} color={result.passed ? '#24a148' : 'var(--gold)'} />
           {!result.passed && <p className="muted">Get {need} right to pass. Look at the lesson again, then have another go!</p>}
+          {score < earnNeeded(choiceTotal) && <p className="muted small">Stars start at {earnNeeded(choiceTotal)} right answers.</p>}
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
               <p className="muted small">{starsNote(preview, stars)}</p>
             </div>
           )}
-          {result.passed && !result.awards.length && (result.subject_done
+          {!result.awards.length && (result.capped || result.subject_done) && (result.subject_done
             ? <p className="muted small">You’ve used up today’s social skills quiz stars, so this one is just for practice. Stars come back tomorrow! 🌙</p>
             : <p className="muted small">You did {DAILY_CAP} star quizzes on this unit today, so this one is just for practice. Try another unit, or come back tomorrow!</p>)}
           <div className="form-actions center wrap">
@@ -358,7 +362,7 @@ function QuizView({ unit, d, onBack, onAgain, onLearn }: { unit: Unit; d: Level;
         {answered && it.tip && <div className="soc-tip">💡 <b>Strategy:</b> {it.tip}</div>}
       </div>
 
-      {answered && <button className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < items.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>}
+      {answered && <button ref={reveal} className="btn btn-primary btn-lg wide" disabled={busy} onClick={() => next()}>{i + 1 < items.length ? 'Next ▸' : busy ? 'Saving…' : 'Finish 🎉'}</button>}
     </div>
   );
 }

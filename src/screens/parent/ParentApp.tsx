@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as api from '../../lib/api';
-import type { FamilyParent, Kid, LedgerEntry, PendingEntry, PrizeRequest, Redemption, Reward } from '../../lib/types';
+import type { FamilyParent, Kid, LedgerEntry, PendingEntry, PracticeAttempt, PrizeRequest, Redemption, Reward } from '../../lib/types';
 import { Avatar } from '../../avatar/Avatar';
 import { DEFAULT_AVATAR } from '../../avatar/types';
 import { HAIR_COLORS, SKIN_TONES, CLOTH_COLORS } from '../../avatar/catalog';
@@ -11,6 +11,7 @@ import { SOURCE_LABEL, sourceOf, purchaseName } from '../../components/History';
 import { KidDetail } from './KidDetail';
 import { PracticePreview } from './PracticePreview';
 import { DrawingThumb } from '../../components/DrawingThumb';
+import { QuizScoreButton } from '../../components/PracticeReview';
 import { niceDate, dayOf, fmtTime } from '../../lib/dates';
 
 /** Join messages show once per app session, not every time Parent mode reopens. */
@@ -177,6 +178,7 @@ function Approvals({
                 <div key={e.id} className="approve-row">
                   {photo && <Photo path={photo} size={44} alt="Proof photo" />}
                   {e.practice_id && e.practice_attempts?.level === 'draw' && <DrawingThumb attemptId={e.practice_id} />}
+                  {e.practice_attempts && e.practice_attempts.level !== 'draw' && <QuizScoreButton attempt={e.practice_attempts as PracticeAttempt} />}
                   <div className="grow">
                     <span>{e.reason}</span>
                     <div className="muted small">{SOURCE_LABEL[sourceOf(e)]} · {niceDate(dayOf(e.created_at))}</div>
