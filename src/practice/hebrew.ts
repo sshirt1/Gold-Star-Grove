@@ -34,7 +34,7 @@ const w = (id: string, he: string, tr: string, en: string, pic: string, extra: P
 
 export const HE_CATEGORIES: HeCategory[] = [
   {
-    id: 'he-colors', name: 'Colors', he: 'צְבָעִים', emoji: '🎨', easy: 5, medium: 11, kind: 'colors',
+    id: 'he-colors', name: 'Colors', he: 'צְבָעִים', emoji: '🎨', easy: 10, medium: 13, kind: 'colors',
     words: [
       w('red', 'אָדֹם', 'a-DOM', 'red', '🔴', { color: '#e63946' }),
       w('blue', 'כָּחֹל', 'ka-CHOL', 'blue', '🔵', { color: '#2f6fe0' }),
@@ -47,10 +47,14 @@ export const HE_CATEGORIES: HeCategory[] = [
       w('purple', 'סָגֹל', 'sa-GOL', 'purple', '🟣', { color: '#8e5bd8' }),
       w('brown', 'חוּם', 'CHUM', 'brown', '🟤', { color: '#8d6748' }),
       w('gray', 'אָפֹר', 'a-FOR', 'gray', '🩶', { color: '#9aa0aa' }),
+      w('lightblue', 'תְּכֵלֶת', 'tche-LET', 'light blue', '🩵', { color: '#8fd3ff' }),
+      w('gold', 'זָהָב', 'za-HAV', 'gold', '🥇', { color: '#d4a017' }),
+      w('silver', 'כֶּסֶף', 'KE-sef', 'silver', '🥈', { color: '#c0c6cf' }),
+      w('beige', 'בֶּז׳', 'BEZH', 'beige', '🟫', { color: '#e3cfa8' }),
     ],
   },
   {
-    id: 'he-numbers', name: 'Numbers', he: 'מִסְפָּרִים', emoji: '🔢', easy: 5, medium: 11, kind: 'numbers',
+    id: 'he-numbers', name: 'Numbers', he: 'מִסְפָּרִים', emoji: '🔢', easy: 10, medium: 14, kind: 'numbers',
     words: [
       w('n1', 'אַחַת', 'a-CHAT', 'one', '1', { num: 1 }),
       w('n2', 'שְׁתַּיִם', 'SHTA-yim', 'two', '2', { num: 2 }),
@@ -66,10 +70,14 @@ export const HE_CATEGORIES: HeCategory[] = [
       w('n11', 'אַחַת עֶשְׂרֵה', 'a-CHAT es-RE', 'eleven', '11', { num: 11 }),
       w('n12', 'שְׁתֵּים עֶשְׂרֵה', 'SHTEIM es-RE', 'twelve', '12', { num: 12 }),
       w('n20', 'עֶשְׂרִים', 'es-RIM', 'twenty', '20', { num: 20 }),
+      w('n13', 'שְׁלוֹשׁ עֶשְׂרֵה', 'SHLOSH es-RE', 'thirteen', '13', { num: 13 }),
+      w('n15', 'חֲמֵשׁ עֶשְׂרֵה', 'cha-MESH es-RE', 'fifteen', '15', { num: 15 }),
+      w('n30', 'שְׁלוֹשִׁים', 'shlo-SHIM', 'thirty', '30', { num: 30 }),
+      w('n100', 'מֵאָה', 'me-A', 'one hundred', '100', { num: 100 }),
     ],
   },
   {
-    id: 'he-animals', name: 'Animals', he: 'חַיּוֹת', emoji: '🐶', easy: 6, medium: 12,
+    id: 'he-animals', name: 'Animals', he: 'חַיּוֹת', emoji: '🐶', easy: 10, medium: 15,
     words: [
       w('dog', 'כֶּלֶב', 'KE-lev', 'dog', '🐶'),
       w('cat', 'חָתוּל', 'cha-TUL', 'cat', '🐱'),
@@ -92,7 +100,7 @@ export const HE_CATEGORIES: HeCategory[] = [
     ],
   },
   {
-    id: 'he-home', name: 'Home & things', he: 'בַּבַּיִת', emoji: '🏠', easy: 6, medium: 11,
+    id: 'he-home', name: 'Home & things', he: 'בַּבַּיִת', emoji: '🏠', easy: 10, medium: 15,
     words: [
       w('house', 'בַּיִת', 'BA-yit', 'house', '🏠'),
       w('bed', 'מִטָּה', 'mi-TA', 'bed', '🛏️'),
@@ -114,7 +122,7 @@ export const HE_CATEGORIES: HeCategory[] = [
     ],
   },
   {
-    id: 'he-food', name: 'Food & drinks', he: 'אֹכֶל', emoji: '🍎', easy: 6, medium: 12,
+    id: 'he-food', name: 'Food & drinks', he: 'אֹכֶל', emoji: '🍎', easy: 10, medium: 15,
     words: [
       w('apple', 'תַּפּוּחַ', 'ta-PU-ach', 'apple', '🍎'),
       w('banana', 'בָּנָנָה', 'ba-NA-na', 'banana', '🍌'),
@@ -137,7 +145,7 @@ export const HE_CATEGORIES: HeCategory[] = [
     ],
   },
   {
-    id: 'he-body', name: 'Body & clothes', he: 'גּוּף וּבְגָדִים', emoji: '👕', easy: 6, medium: 12,
+    id: 'he-body', name: 'Body & clothes', he: 'גּוּף וּבְגָדִים', emoji: '👕', easy: 10, medium: 15,
     words: [
       w('eye', 'עַיִן', 'A-yin', 'eye', '👁️'),
       w('ear', 'אֹזֶן', 'O-zen', 'ear', '👂'),
@@ -162,7 +170,7 @@ export const HE_CATEGORIES: HeCategory[] = [
     ],
   },
   {
-    id: 'he-family', name: 'Family & greetings', he: 'מִשְׁפָּחָה', emoji: '👨‍👩‍👧', easy: 6, medium: 12, caption: true,
+    id: 'he-family', name: 'Family & greetings', he: 'מִשְׁפָּחָה', emoji: '👨‍👩‍👧', easy: 10, medium: 15, caption: true,
     words: [
       w('ima', 'אִמָּא', 'I-ma', 'mom', '👩'),
       w('abba', 'אַבָּא', 'A-ba', 'dad', '👨'),
@@ -185,7 +193,7 @@ export const HE_CATEGORIES: HeCategory[] = [
     ],
   },
   {
-    id: 'he-letters', name: 'Aleph-bet', he: 'אָלֶף־בֵּית', emoji: 'א', easy: 6, medium: 12, kind: 'letters',
+    id: 'he-letters', name: 'Aleph-bet', he: 'אָלֶף־בֵּית', emoji: 'א', easy: 10, medium: 15, kind: 'letters',
     words: [
       w('alef', 'אָלֶף', 'A-lef', 'Alef', 'א'),
       w('bet', 'בֵּית', 'BEIT', 'Bet', 'ב'),
@@ -220,7 +228,8 @@ export const DIFFS: { id: Difficulty; name: string; medal: 'bronze' | 'silver' |
   { id: 'hard', name: 'Hard', medal: 'gold', stars: 25 },
 ];
 export const HE_QUIZ_LEN = 15;
-export const HE_PASS = 12;
+/** Right answers needed to pass a quiz of n questions (80%). */
+export const hePass = (n: number) => Math.ceil(n * 0.8);
 
 export const heCategory = (id: string) => HE_CATEGORIES.find((c) => c.id === id);
 /** Every word, with its category (word ids are unique within a category). */
@@ -274,17 +283,13 @@ export function makeHebrewQuiz(c: HeCategory, d: Difficulty, n = HE_QUIZ_LEN): H
   const pool = poolFor(c, d);
   const nChoices = d === 'easy' ? 3 : 4;
   const out: HeQuestion[] = [];
-  let bag: HeWord[] = [];
-  let last = '';
+  // Every word at most once: Easy = 10 questions, Medium/Hard = up to 15 different words.
+  const targets = shuffle(pool).slice(0, Math.min(n, pool.length));
   const kinds = KINDS[d];
   const letterWords = c.kind === 'letters'
     ? allWords().filter((x) => !x.cat.kind && !x.cat.caption && !x.w.he.includes(' '))
     : [];
-  for (let i = 0; out.length < n && i < n * 20; i++) {
-    if (!bag.length) bag = shuffle(pool);
-    let target = bag.pop()!;
-    if (target.id === last && bag.length) { const t = bag.pop()!; bag.unshift(target); target = t; }
-    last = target.id;
+  for (const target of targets) {
     let kind = kinds[out.length % kinds.length];
     // aleph-bet hard: half the questions are "which picture starts with…"
     if (c.kind === 'letters' && d === 'hard' && out.length % 2 === 1) {

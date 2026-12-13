@@ -3,7 +3,7 @@ import { useKid } from './KidContext';
 import * as api from '../../lib/api';
 import type { PracticeResult } from '../../lib/types';
 import {
-  DIFFS, HE_CATEGORIES, HE_PASS, HE_QUIZ_LEN, choiceLabel, describe, makeHebrewQuiz, poolFor, wordKey,
+  DIFFS, HE_CATEGORIES, choiceLabel, hePass, describe, makeHebrewQuiz, poolFor, wordKey,
   type Difficulty, type HeCategory, type HeQuestion, type HeWord,
 } from '../../practice/hebrew';
 import { DAILY_CAP, MEDAL_EMOJI, subjectToday } from '../../practice/levels';
@@ -123,7 +123,7 @@ export function Hebrew({ seg }: { seg: React.ReactNode }) {
           </div>
         );
       })}
-      <p className="muted small center">🥉 Pass Easy (+10) · 🥈 Pass Medium (+15) · 🥇 Pass Hard (+25) · then +10 for each pass. Pass = {HE_PASS} of {HE_QUIZ_LEN} right.</p>
+      <p className="muted small center">🥉 Pass Easy (+10) · 🥈 Pass Medium (+15) · 🥇 Pass Hard (+25) · then +10 for each pass. Easy quizzes have 10 different words, Medium and Hard up to 15. Get 80% right to pass.</p>
     </div>
   );
 }
@@ -288,7 +288,7 @@ function QuizView({ cat, d, tr, urls, onBack, onAgain, onLearn }: {
           {result.passed && <div className="he he-cheer" dir="rtl" lang="he">כׇּל הַכָּבוֹד!</div>}
           <p className="score-big">{score} / {logs.length}</p>
           <ProgressBar value={score / logs.length} color={result.passed ? '#24a148' : 'var(--gold)'} />
-          {!result.passed && <p className="muted">Get {HE_PASS} right to pass. Hear the words again, then have another go!</p>}
+          {!result.passed && <p className="muted">Get {hePass(logs.length)} right to pass. Hear the words again, then have another go!</p>}
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>{a.medal ? MEDAL_EMOJI[a.medal] : '⭐'} {a.reason}</span><b>+{a.amount} ★</b></div>)}
