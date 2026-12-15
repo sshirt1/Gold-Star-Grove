@@ -291,7 +291,7 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
         <label className="toggle"><input type="checkbox" checked={!!kid.keywords} disabled={busy}
           onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { keywords: on }); setKid({ ...kid, keywords: on }); }, on ? 'Keywords turned on' : 'Keywords turned off'); }} />
           <span>Keywords (Hebrew vocabulary lists) for {kid.name}</span></label>
-        <p className="muted small">Multiple-choice quizzes on school word lists: see the Hebrew and pick the English, or the other way around. Every word right on the first try earns +5 ★, as many times as {kid.name} likes. Each quiz shows up in Approvals with its score.</p>
+        <p className="muted small">Multiple-choice quizzes on school word lists: see the Hebrew and pick the English, or the other way around. Every word right on the first try earns +5 ★, once a day. {kid.name} can practice as many times as she likes. Each quiz shows up in Approvals with its score.</p>
       </section>
 
       <section className="card">

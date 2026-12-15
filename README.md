@@ -127,7 +127,7 @@ Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (th
 - **🔑 Keywords**, a new Practice subject for Hebrew vocabulary lists from school. Turn it on per kid: Parent mode → Kids → kid → ⚙️ Settings → 🔑 Keywords.
 - Each word list is its own card with **📖 Study** (flashcards: tap to see the English, 🔊 to hear it) and **✏️ Quiz**.
 - The quiz asks every word in the list once, in a new order, with 4 choices: see the Hebrew → pick the English, or see the English → pick the Hebrew. A miss gives one more try, then shows the answer. Only first-try answers count.
-- **Stars:** every word right on the first try = **+5 ★**, as many times as the kid wants (no daily limit). Stars wait for parent approval, and each quiz shows its score in Approvals.
+- **Stars:** every word right on the first try = **+5 ★, once a day** (across all Keywords lists). The kid can play as many times as she wants; later perfect quizzes that day are just for practice. Stars wait for parent approval, and each quiz shows its score in Approvals.
 - Word lists live in `src/practice/keywords.ts`.
 - Database: run [`supabase/v9.sql`](supabase/v9.sql) once. Rollback: the V9 code is commit `18d4a03` (it ignores the Keywords switch).
 

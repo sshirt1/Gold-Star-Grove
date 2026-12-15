@@ -137,9 +137,10 @@ export function simFinishKeywords(r: { topic: string; topicName: string; score: 
   const passed = r.score === r.total;
   const a = insertAttempt({ level: 'kw', topic: r.topic, mode: 'quiz', score: r.score, total: r.total, passed, seconds: Math.round(r.seconds), details: r.details });
   const awards: PracticeResult['awards'] = [];
-  if (passed) {
+  const capped = s.attempts.some((x) => x.level === 'kw' && x.done_on === a.done_on && hasLedger(x, (l) => l.kind === 'earn'));
+  if (passed && !capped) {
     award(KW_PERFECT_STARS, `Keywords: ${r.topicName} (${r.score}/${r.total} · perfect)`, 'earn', a.id);
     awards.push({ reason: 'Every word right!', amount: KW_PERFECT_STARS });
   }
-  return { id: a.id, awards, passed, capped: false, rate: 100, subject_done: false };
+  return { id: a.id, awards, passed, capped: passed && capped, rate: 100, subject_done: false };
 }

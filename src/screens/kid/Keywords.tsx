@@ -9,6 +9,7 @@ import { Empty, ProgressBar, useAction } from '../../components/ui';
 import { PreviewTools, starsNote } from './PreviewTools';
 import { bigCelebration, praise, sounds } from '../../lib/fx';
 import { toTop, useFocusMode } from '../../lib/focus';
+import { todayStr } from '../../lib/dates';
 
 type View = { type: 'home' } | { type: 'study'; list: KwList } | { type: 'quiz'; list: KwList; n: number };
 
@@ -21,12 +22,16 @@ const label = (q: KwQuestion, w: KwWord) => (q.dir === 'he-en' ? w.en : w.he);
 // Home: one card per word list
 // ---------------------------------------------------------------------
 export function Keywords({ seg }: { seg: React.ReactNode }) {
-  const { practice } = useKid();
+  const { practice, ledger } = useKid();
   const [view, setView] = useState<View>({ type: 'home' });
   useEffect(() => { window.scrollTo({ top: 0 }); stopSpeaking(); }, [view]);
 
   if (view.type === 'study') return <StudyView list={view.list} onBack={() => setView({ type: 'home' })} onQuiz={() => setView({ type: 'quiz', list: view.list, n: 0 })} />;
   if (view.type === 'quiz') return <QuizView key={`${view.list.id}-${view.n}`} list={view.list} onBack={() => setView({ type: 'home' })} onAgain={() => setView({ ...view, n: view.n + 1 })} onStudy={() => setView({ type: 'study', list: view.list })} />;
+
+  const today = todayStr();
+  const earnIds = new Set(ledger.filter((l) => l.practice_id && l.kind === 'earn' && l.status !== 'rejected').map((l) => l.practice_id));
+  const earnedToday = practice.some((a) => a.level === 'kw' && a.done_on === today && earnIds.has(a.id));
 
   return (
     <div className="screen">
@@ -35,9 +40,12 @@ export function Keywords({ seg }: { seg: React.ReactNode }) {
         <div className="hero-text">
           <p className="muted">🔑 Keywords · <span className="he" dir="rtl">מִלִּים</span></p>
           <h1>Keywords</h1>
-          <p className="muted small">Study the words, then take the quiz. Get every word right for +{KW_PERFECT_STARS} ★, and play as many times as you like!</p>
+          <p className="muted small">Study the words, then take the quiz. Get every word right for +{KW_PERFECT_STARS} ★ (once a day). Play as many times as you like!</p>
         </div>
       </div>
+      {KW_LISTS.length > 0 && <p className={`subject-today ${earnedToday ? 'done' : ''}`}>{earnedToday
+        ? `🌙 You earned today’s ${KW_PERFECT_STARS} ★! Keep practicing — more stars tomorrow.`
+        : `⭐ Get every word right today for +${KW_PERFECT_STARS} ★`}</p>}
 
       {!KW_LISTS.length && (
         <Empty emoji="🔑" title="No word lists yet">
@@ -69,7 +77,7 @@ export function Keywords({ seg }: { seg: React.ReactNode }) {
           </div>
         );
       })}
-      {KW_LISTS.length > 0 && <p className="muted small center">💯 All right on the first try = +{KW_PERFECT_STARS} ★ (a grown-up approves them).</p>}
+      {KW_LISTS.length > 0 && <p className="muted small center">💯 All right on the first try = +{KW_PERFECT_STARS} ★, once a day (a grown-up approves them).</p>}
     </div>
   );
 }
@@ -180,6 +188,7 @@ function QuizView({ list, onBack, onAgain, onStudy }: { list: KwList; onBack: ()
           <p className="score-big">{score} / {logs.length}</p>
           <ProgressBar value={score / logs.length} color={result.passed ? '#24a148' : 'var(--gold)'} />
           {!result.passed && <p className="muted">Get every word right on the first try for +{KW_PERFECT_STARS} ★. Study the tricky ones, then try again!</p>}
+          {result.capped && <p className="muted small">You already earned today’s Keywords stars, so this one is just for practice. Great job! More stars tomorrow 🌙</p>}
           {result.awards.length > 0 && (
             <div className="awards">
               {result.awards.map((a, k) => <div key={k} className="award-row"><span>⭐ {a.reason}</span><b>+{a.amount} ★</b></div>)}
