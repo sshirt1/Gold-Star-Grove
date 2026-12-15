@@ -6,6 +6,7 @@
 import type { LedgerEntry, PracticeAttempt, PracticeLearned, PracticeMedal, PracticeResult } from './types';
 import { todayStr } from './dates';
 import { quizStars } from '../practice/levels';
+import { KW_PERFECT_STARS } from '../practice/keywords';
 
 export const PREVIEW_ID = 'preview';
 export const isPreview = (kidId: string) => kidId === PREVIEW_ID;
@@ -29,7 +30,7 @@ function award(amount: number, reason: string, kind: 'earn' | 'bonus', practiceI
   });
 }
 const hasLedger = (a: PracticeAttempt, test: (l: LedgerEntry) => boolean) => s.ledger.some((l) => l.practice_id === a.id && test(l));
-const subjectOf = (level: string) => (level === 'he' || level === 'social' || level === 'draw' ? level : 'math');
+const subjectOf = (level: string) => (level === 'he' || level === 'social' || level === 'draw' || level === 'kw' ? level : 'math');
 
 function rate(subject: string, today: string) {
   const n = s.attempts.filter((a) => a.done_on === today && subjectOf(a.level) === subject && hasLedger(a, (l) => l.kind === 'earn')).length;
@@ -130,4 +131,15 @@ export function simFinishLearn(topic: string, difficulty: string, topicName: str
   s.learned.push({ kid_id: PREVIEW_ID, topic, difficulty, done_at: new Date().toISOString() });
   award(2, `${topic.startsWith('soc-') ? 'Finished the lesson — ' : 'Hear & Learn — '}${topicName} (${cap(difficulty)})`, 'bonus', null);
   return 2;
+}
+
+export function simFinishKeywords(r: { topic: string; topicName: string; score: number; total: number; seconds: number; details: unknown }): PracticeResult {
+  const passed = r.score === r.total;
+  const a = insertAttempt({ level: 'kw', topic: r.topic, mode: 'quiz', score: r.score, total: r.total, passed, seconds: Math.round(r.seconds), details: r.details });
+  const awards: PracticeResult['awards'] = [];
+  if (passed) {
+    award(KW_PERFECT_STARS, `Keywords: ${r.topicName} (${r.score}/${r.total} · perfect)`, 'earn', a.id);
+    awards.push({ reason: 'Every word right!', amount: KW_PERFECT_STARS });
+  }
+  return { id: a.id, awards, passed, capped: false, rate: 100, subject_done: false };
 }

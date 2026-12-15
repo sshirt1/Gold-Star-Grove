@@ -12,6 +12,7 @@ import type { SocLog } from '../screens/kid/Social';
 import { ArtGrid } from '../screens/kid/Draw';
 import { DrawingDetail } from './DrawingThumb';
 import { ART_LESSONS } from '../art/lessons';
+import { KW_LISTS, kwTopic } from '../practice/keywords';
 import { fmtDuration, niceDate, fmtTime } from '../lib/dates';
 
 const HINT_LABEL = ['No hints', 'Used hint 1', 'Used step boxes', 'Shown the answer'];
@@ -70,6 +71,27 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
             })}
           </div>
           <p className="muted small">🥉 passed Easy · 🥈 passed Medium · 🥇 passed Hard</p>
+        </section>
+      )}
+
+      {kid.keywords && (
+        <section className="card">
+          <h2>🔑 Keywords</h2>
+          {!KW_LISTS.length && <p className="muted small">No word lists added yet.</p>}
+          <div className="practice-topics">
+            {KW_LISTS.map((l) => {
+              const mine = (list || []).filter((a) => a.topic === kwTopic(l));
+              const best = mine.reduce((b, a) => Math.max(b, a.score), -1);
+              const perfect = mine.filter((a) => a.passed).length;
+              return (
+                <div key={l.id} className="pt-row">
+                  <span>{l.emoji}</span>
+                  <span className="grow"><b>{l.name}</b><span className="muted small"> · {l.words.length} words · {mine.length} quiz{mine.length === 1 ? '' : 'zes'}{best >= 0 ? ` · best ${best}/${l.words.length}` : ''}</span></span>
+                  {perfect > 0 && <span>💯 ×{perfect}</span>}
+                </div>
+              );
+            })}
+          </div>
         </section>
       )}
 
@@ -150,13 +172,13 @@ function AttemptReview({ attempt }: { attempt: PracticeAttempt }) {
   if (det?.kind === 'draw') return <DrawingDetail a={full} />;
   if (det?.kind === 'social') return <SocialReview attempt={full} items={det.items || []} />;
   const qs = det?.questions || [];
-  const lang = det?.kind === 'hebrew';
+  const lang = det?.kind === 'hebrew' || det?.kind === 'keywords';
   const firstTry = qs.filter((q) => q.correct && q.hints === 0).length;
   return (
     <div className="form">
       <p className="muted small">
         {attempt.mode === 'challenge' ? '🏆 Challenge · ' : ''}{attempt.passed ? '✅ Passed' : 'Not passed yet'} · {fmtDuration(attempt.seconds)} ·
-        {' '}{lang ? `${attempt.score} right on the first try (${Math.ceil(attempt.total * 0.8)} needed)` : `${firstTry} right on the first try, ${attempt.score - firstTry} after a hint`}
+        {' '}{lang ? `${attempt.score} right on the first try (${det?.kind === 'keywords' ? attempt.total : Math.ceil(attempt.total * 0.8)} needed)` : `${firstTry} right on the first try, ${attempt.score - firstTry} after a hint`}
       </p>
       {qs.map((q, i) => (
         <div key={i} className={`review-q ${q.correct ? '' : 'miss'}`}>

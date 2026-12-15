@@ -23,7 +23,7 @@ Runs in any browser on phone, iPad or computer. Add it to the home screen to use
 
 ### 1. Supabase (database + logins)
 
-1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills), then [`supabase/v7.sql`](supabase/v7.sql) (Version 8: drawing), then [`supabase/v8.sql`](supabase/v8.sql) (Version 9: fairer quiz stars). All are safe to run again later; v2–v8 only add or update things, so existing data is kept.
+1. In your Supabase project, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. Then do the same with [`supabase/v2.sql`](supabase/v2.sql) (Version 2: chores, second parent, photos, wish list, prize requests) then [`supabase/v3.sql`](supabase/v3.sql) (Version 3: two wallets, prize photos, math practice), then [`supabase/v4.sql`](supabase/v4.sql) (Version 4: Hebrew), then [`supabase/v5.sql`](supabase/v5.sql) (Version 5: timed chores, daily practice star limit), then [`supabase/v6.sql`](supabase/v6.sql) (Version 6: social skills), then [`supabase/v7.sql`](supabase/v7.sql) (Version 8: drawing), then [`supabase/v8.sql`](supabase/v8.sql) (Version 9: fairer quiz stars), then [`supabase/v9.sql`](supabase/v9.sql) (Version 10: Keywords). All are safe to run again later; v2–v9 only add or update things, so existing data is kept.
 2. Open **Authentication → Sign In / Providers → Email** and turn **off** "Confirm email". Kid logins use a username, not a real email, so they can't be confirmed. Supabase's built-in email sender is also heavily rate-limited.
 3. Optional: under **Authentication → URL Configuration**, set the Site URL to your live app address.
 
@@ -121,6 +121,15 @@ Rollback: the V5 code is commit `27830b3`. It works with the V6 database too (th
 - **Every quiz now has at least 10 questions:** Kindergarten math went from 5 to 10, and Social skills from 8 to 10 (32 new picture stories). 1st grade and 5th grade honors were already 10, and Hebrew is 15.
 - **👀 Preview practice** (Parent mode → Kids → Preview practice): try any Math level, Hebrew or Social skills lesson and quiz exactly as a kid sees it. It has a 🔑 answer peek, a Skip button, and the real results screen showing what a kid would earn. Everything stays in memory. Nothing is saved, no stars are given, and the server is never called.
 - No database changes. Rollback: the V6 code is commit `2151ba9`.
+
+## Version 10: Keywords
+
+- **🔑 Keywords**, a new Practice subject for Hebrew vocabulary lists from school. Turn it on per kid: Parent mode → Kids → kid → ⚙️ Settings → 🔑 Keywords.
+- Each word list is its own card with **📖 Study** (flashcards: tap to see the English, 🔊 to hear it) and **✏️ Quiz**.
+- The quiz asks every word in the list once, in a new order, with 4 choices: see the Hebrew → pick the English, or see the English → pick the Hebrew. A miss gives one more try, then shows the answer. Only first-try answers count.
+- **Stars:** every word right on the first try = **+5 ★**, as many times as the kid wants (no daily limit). Stars wait for parent approval, and each quiz shows its score in Approvals.
+- Word lists live in `src/practice/keywords.ts`.
+- Database: run [`supabase/v9.sql`](supabase/v9.sql) once. Rollback: the V9 code is commit `18d4a03` (it ignores the Keywords switch).
 
 ## Version 9: Fairer quiz stars, scores in approvals
 

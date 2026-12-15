@@ -536,7 +536,7 @@ export async function getPrizeRequest(id: string): Promise<PrizeRequest> {
 }
 
 // ---------------- Hebrew ----------------
-export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean; social?: boolean; drawing?: boolean }) {
+export async function setKidHebrew(kidId: string, patch: { hebrew?: boolean; hebrew_translit?: boolean; social?: boolean; drawing?: boolean; keywords?: boolean }) {
   check(await supabase.from('kids').update(patch).eq('id', kidId));
 }
 
@@ -558,6 +558,18 @@ export async function finishLang(kidId: string, r: {
   return check(await supabase.rpc('finish_lang', {
     p_kid: kidId, p_lang: r.lang, p_topic: r.topic, p_difficulty: r.difficulty, p_score: r.score, p_total: r.total,
     p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(), p_topic_name: r.topicName,
+  }));
+}
+
+// ---------------- Keywords ----------------
+/** Keywords quiz: +5 stars (pending approval) every time every word is right on the first try. */
+export async function finishKeywords(kidId: string, r: {
+  topic: string; topicName: string; score: number; total: number; seconds: number; details: unknown;
+}): Promise<PracticeResult> {
+  if (pv.isPreview(kidId)) return pv.simFinishKeywords(r);
+  return check(await supabase.rpc('finish_keywords', {
+    p_kid: kidId, p_topic: r.topic, p_topic_name: r.topicName, p_score: r.score, p_total: r.total,
+    p_seconds: Math.round(r.seconds), p_details: r.details, p_today: todayStr(),
   }));
 }
 

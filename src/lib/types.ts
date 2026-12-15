@@ -26,6 +26,8 @@ export interface Kid {
   social?: boolean;
   /** Drawing lessons are on. */
   drawing?: boolean;
+  /** Keywords (Hebrew vocabulary lists) are on. */
+  keywords?: boolean;
   created_at: string;
 }
 

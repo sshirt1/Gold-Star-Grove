@@ -915,3 +915,7 @@ body.focus-mode .preview-mode .preview-panel { display: none; }
   .keypad.little-keypad button:nth-child(9) { order: 11; } .keypad.little-keypad button:nth-child(11) { order: 12; }
   .keypad.little-keypad .kp-go { order: 13; grid-column: 1 / -1; }
 }
+
+/* Keywords */
+.kw-en { font-size: 22px; font-weight: 700; text-align: center; }
+.kw-en-big { font-size: 34px; font-weight: 800; text-align: center; }

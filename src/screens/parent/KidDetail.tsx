@@ -287,6 +287,14 @@ function KidSettingsParent({ kid, setKid, subjects, reload, onDeleted }: { kid: 
       </section>
 
       <section className="card">
+        <h2>🔑 Keywords</h2>
+        <label className="toggle"><input type="checkbox" checked={!!kid.keywords} disabled={busy}
+          onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { keywords: on }); setKid({ ...kid, keywords: on }); }, on ? 'Keywords turned on' : 'Keywords turned off'); }} />
+          <span>Keywords (Hebrew vocabulary lists) for {kid.name}</span></label>
+        <p className="muted small">Multiple-choice quizzes on school word lists: see the Hebrew and pick the English, or the other way around. Every word right on the first try earns +5 ★, as many times as {kid.name} likes. Each quiz shows up in Approvals with its score.</p>
+      </section>
+
+      <section className="card">
         <h2>🤝 Social skills</h2>
         <label className="toggle"><input type="checkbox" checked={!!kid.social} disabled={busy}
           onChange={(e) => { const on = e.target.checked; run(async () => { await api.setKidHebrew(kid.id, { social: on }); setKid({ ...kid, social: on }); }, on ? 'Social skills turned on' : 'Social skills turned off'); }} />
