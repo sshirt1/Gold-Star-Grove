@@ -22,10 +22,30 @@ export interface KwList {
 }
 
 export const KW_LISTS: KwList[] = [
-  // Word lists go here, for example:
-  // { id: 'list-1', name: 'List 1', emoji: '📗', words: [
-  //   { he: 'שָׁלוֹם', en: 'hello' },
-  // ] },
+  // Chumash Keywords, Parshat Yitro, Perek 19: Lists #6 and #7
+  { id: 'yitro-6-7', name: 'Yitro · Lists 6 & 7', emoji: '⛰️', words: [
+    { he: 'נסע', en: 'travel' },
+    { he: 'נשא', en: 'carry / lift' },
+    { he: 'נֶגֶד', en: 'opposite / facing' },
+    { he: 'עלה', en: 'went up' },
+    { he: 'הגד', en: 'tell' },
+    { he: 'שמר', en: 'watch / guard' },
+    { he: 'עַם', en: 'nation' },
+    { he: 'שים', en: 'put' },
+    { he: 'ענה', en: 'answer' },
+    { he: 'יחד', en: 'together' },
+    { he: 'שוב', en: 'return' },
+    { he: 'אמן', en: 'believe' },
+    { he: 'קדש', en: 'holy' },
+    { he: 'נכון', en: 'ready' },
+    { he: 'ירד', en: 'go down' },
+    { he: 'גבל', en: 'border' },
+    { he: 'נגע', en: 'touch' },
+    { he: 'מות', en: 'die' },
+    { he: 'חרד', en: 'tremble' },
+    { he: 'נצב', en: 'stand' },
+    { he: 'עשן', en: 'smoke' },
+  ] },
 ];
 
 /** Stars for a perfect quiz (matches finish_keywords in supabase/v9.sql). */
