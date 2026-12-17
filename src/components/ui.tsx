@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ICON_GROUPS } from '../lib/subjects';
 
 // ---------------- Modal / bottom sheet ----------------
@@ -9,19 +10,27 @@ export function Sheet({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Keep the page behind still while the sheet is open (phones scroll the page otherwise).
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
   }, [open, onClose]);
   if (!open) return null;
-  return (
-    <div className="sheet-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  // Rendered at the top of the page (a portal) so it always covers the screen you're looking at,
+  // even when opened from inside a card (cards use a blur effect that would otherwise trap it).
+  const accent = getComputedStyle(document.querySelector('.app-bg') || document.documentElement).getPropertyValue('--accent');
+  return createPortal(
+    <div className="sheet-backdrop" style={accent ? ({ '--accent': accent } as React.CSSProperties) : undefined}
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`sheet ${wide ? 'sheet-wide' : ''}`} role="dialog" aria-modal="true">
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn sheet-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

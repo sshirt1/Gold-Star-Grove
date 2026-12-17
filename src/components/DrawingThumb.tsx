@@ -19,6 +19,7 @@ export function DrawingThumb({ attemptId, size = 56 }: { attemptId: string; size
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={drawingName(a)}>
         <DrawingDetail a={a} />
+        <button className="btn wide sheet-done" onClick={() => setOpen(false)}>Close</button>
       </Sheet>
     </>
   );

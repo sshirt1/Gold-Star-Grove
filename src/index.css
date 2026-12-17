@@ -919,3 +919,11 @@ body.focus-mode .preview-mode .preview-panel { display: none; }
 /* Keywords */
 .kw-en { font-size: 22px; font-weight: 700; text-align: center; }
 .kw-en-big { font-size: 34px; font-weight: 800; text-align: center; }
+
+/* V9.1: sheets on phones — close button always visible and easy to hit; body scrolls inside the sheet */
+.sheet { max-height: calc(100dvh - env(safe-area-inset-top) - 12px); }
+.sheet-head { flex-shrink: 0; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.sheet-head h2 { font-size: 18px; line-height: 1.25; }
+.sheet-close { width: 44px; height: 44px; min-width: 44px; font-size: 20px; }
+.sheet-body { flex: 1; min-height: 0; overscroll-behavior: contain; }
+.sheet-done { margin-top: 14px; }

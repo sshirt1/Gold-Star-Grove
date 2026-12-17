@@ -142,7 +142,7 @@ export function PracticeParent({ kid, onLevel }: { kid: Kid; onLevel: () => void
       </section>
 
       <Sheet open={!!open} onClose={() => setOpen(null)} title={open ? (open.level === 'draw' ? topicName(open.topic) : `${topicName(open.topic)} · ${open.score}/${open.total}`) : ''}>
-        {open && <AttemptReview attempt={open} />}
+        {open && <><AttemptReview attempt={open} /><button className="btn wide sheet-done" onClick={() => setOpen(null)}>Close</button></>}
       </Sheet>
     </>
   );
@@ -158,7 +158,7 @@ export function QuizScoreButton({ attempt }: { attempt: PracticeAttempt }) {
         {attempt.score}/{attempt.total}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={`${topicName(attempt.topic)} · ${attempt.score}/${attempt.total}`}>
-        {open && <AttemptReview attempt={attempt} />}
+        {open && <><AttemptReview attempt={attempt} /><button className="btn wide sheet-done" onClick={() => setOpen(false)}>Close</button></>}
       </Sheet>
     </>
   );
