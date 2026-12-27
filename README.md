@@ -32,7 +32,7 @@ The app already contains the project URL and the public (publishable) key in `sr
 ### 2. Put it online (GitHub Pages, free)
 
 1. In the GitHub repo go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-2. Every push to `main` builds and publishes the site. The address will be `https://<your-username>.github.io/Gold-Star-Grove/`.
+2. Every push to `main` builds and publishes the site. The site is at `https://goldstargroove.jamesgames.online/` (`gsg.jamesgames.online` forwards there, from the `gsg` repository).
 3. On iPhone or iPad, open it in Safari → Share → **Add to Home Screen**.
 
 ## Running it on a computer
