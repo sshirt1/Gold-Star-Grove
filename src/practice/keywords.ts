@@ -14,6 +14,12 @@ export interface KwWord {
   en: string;
   /** Sound-alikes spelled with different letters (like עִם / אִם) share a tag, so they're shown as choices together. */
   like?: string;
+  /** A piece of a word, not a whole word. Its choices are all the same kind, and the quiz says which it is. */
+  part?: 'prefix' | 'suffix';
+  /** Words whose meanings overlap (like "I" and "me / my / I") share a tag, so they're never choices together (unless they also share `like`). */
+  clash?: string;
+  /** What 🔊 reads, when it isn't just `he`. */
+  say?: string;
 }
 
 export interface KwList {
@@ -100,6 +106,34 @@ export const KW_LISTS: KwList[] = [
     { he: 'נצב', en: 'stand' },
     { he: 'עשן', en: 'smoke' },
   ] },
+  // Chumash: prefixes (ראש מילה) and suffixes (סוף מילה). A vowel under the letter before sits on a blank space (\u00A0).
+  { id: 'prefix-suffix', name: 'Prefixes and Suffixes', emoji: '🧩', words: [
+    { he: 'א', en: 'I will', part: 'prefix' },
+    { he: 'ת', en: 'you will', part: 'prefix' },
+    { he: 'נ', en: 'we will', part: 'prefix' },
+    { he: 'י', en: 'he will', part: 'prefix' },
+    { he: 'מ', en: 'from', part: 'prefix' },
+    { he: 'שֶׁ', en: 'that', part: 'prefix' },
+    { he: 'כ', en: 'like / as', part: 'prefix', like: 'k' },
+    { he: 'לְ', en: 'to / for a', part: 'prefix', like: 'l' },
+    { he: 'לַ/לָ/לֶ', en: 'to / for the', part: 'prefix', like: 'l', say: 'לַ, לָ, לֶ' },
+    { he: 'כַ/כָ/כֶ', en: 'like / as the', part: 'prefix', like: 'k', say: 'כַ, כָ, כֶ' },
+    { he: 'בַ/בָ/בֶ', en: 'in / on / with the', part: 'prefix', say: 'בַ, בָ, בֶ' },
+    { he: '\u00A0ַי', en: 'me / my / I', part: 'suffix', clash: 'me', say: 'אַי' },
+    { he: '\u00A0ִי', en: 'me / my / I', part: 'suffix', clash: 'me', say: 'אִי' },
+    { he: 'תִּי', en: 'I', part: 'suffix', clash: 'me' },
+    { he: 'תָּ', en: 'you', part: 'suffix', clash: 'you' },
+    { he: 'ךָ/ךְ', en: 'you / your', part: 'suffix', clash: 'you', say: 'ךָ, ךְ' },
+    { he: 'כֶם', en: 'you / your (plural, male)', part: 'suffix', clash: 'you', like: 'you-all' },
+    { he: 'כֶן', en: 'you / your (plural, female)', part: 'suffix', clash: 'you', like: 'you-all' },
+    { he: 'וֹ/יו', en: 'his / him', part: 'suffix', say: 'וֹ, יו' },
+    { he: '\u00A0ָהּ', en: 'her / it', part: 'suffix', say: 'אָהּ' },
+    { he: 'הֶם', en: 'them (male)', part: 'suffix', like: 'them' },
+    { he: 'הֶן', en: 'them (female)', part: 'suffix', like: 'them' },
+    { he: 'נוּ', en: 'us / our / we', part: 'suffix' },
+    { he: 'וּ', en: 'they', part: 'suffix' },
+    { he: '\u00A0ֵי', en: 'of', part: 'suffix', say: 'אֵי' },
+  ] },
 ];
 
 /** Stars for a perfect quiz (matches finish_keywords in supabase/v9.sql). */
@@ -128,15 +162,17 @@ const bare = (he: string) => he.replace(/[\u0591-\u05C7]/g, '').trim();
  */
 export function makeKeywordQuiz(list: KwList): KwQuestion[] {
   const others = KW_LISTS.filter((l) => l !== list).flatMap((l) => l.words);
+  const sameTag = (a?: string, b?: string) => !!a && a === b;
   return shuffle(list.words).map((target, i) => {
     const dir: KwDir = i % 2 === 0 ? 'he-en' : 'en-he';
     // Never offer a second word that means the same or is spelled the same: both would be right.
     const seenEn = new Set([target.en.trim()]);
     const seenHe = new Set([target.he.trim()]);
-    const twins = list.words.filter((w) => w !== target && (bare(w.he) === bare(target.he) || (!!target.like && w.like === target.like)));
+    const twins = list.words.filter((w) => w !== target && (bare(w.he) === bare(target.he) || sameTag(w.like, target.like)));
     const wrong: KwWord[] = [];
     for (const w of [...twins, ...shuffle(list.words), ...shuffle(others)]) {
       if (wrong.length >= 3) break;
+      if (w.part !== target.part || (sameTag(w.clash, target.clash) && !sameTag(w.like, target.like))) continue;
       if (seenEn.has(w.en.trim()) || seenHe.has(w.he.trim())) continue;
       seenEn.add(w.en.trim()); seenHe.add(w.he.trim());
       wrong.push(w);

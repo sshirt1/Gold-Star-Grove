@@ -16,6 +16,11 @@ type View = { type: 'home' } | { type: 'study'; list: KwList } | { type: 'quiz';
 const He = ({ w, big }: { w: KwWord; big?: boolean }) => (
   <span className={`he-word ${big ? 'big' : ''}`}><span className="he" dir="rtl" lang="he">{w.he}</span></span>
 );
+/** "25 words", or "11 prefixes · 14 suffixes". */
+const countText = (l: KwList) => {
+  const n = (p: KwWord['part']) => l.words.filter((w) => w.part === p).length;
+  return [[n(undefined), 'words'], [n('prefix'), 'prefixes'], [n('suffix'), 'suffixes']].filter(([k]) => k).map(([k, t]) => `${k} ${t}`).join(' · ');
+};
 const label = (q: KwQuestion, w: KwWord) => (q.dir === 'he-en' ? w.en : w.he);
 
 // ---------------------------------------------------------------------
@@ -63,7 +68,7 @@ export function Keywords({ seg }: { seg: React.ReactNode }) {
               <span className="topic-emoji">{l.emoji}</span>
               <div className="grow">
                 <div className="topic-name">{l.name}</div>
-                <div className="muted small">{l.words.length} words</div>
+                <div className="muted small">{countText(l)}</div>
               </div>
               {perfect > 0 && <div className="topic-medals" title="Perfect quizzes">⭐ ×{perfect}</div>}
             </div>
@@ -99,9 +104,10 @@ function StudyView({ list, onBack, onQuiz }: { list: KwList; onBack: () => void;
         <span className="muted small">{list.name} · {i + 1}/{list.words.length}</span>
       </div>
       <div className="card he-flash" onClick={() => setFlip(!flip)}>
+        {w.part && <span className="muted small">{w.part}</span>}
         <He w={w} big />
         <div className="he-en">{flip ? w.en : <span className="muted">Tap to see what it means</span>}</div>
-        <button className="btn he-listen" onClick={(e) => { e.stopPropagation(); speakHe(w.he); }}>🔊 Hear it</button>
+        <button className="btn he-listen" onClick={(e) => { e.stopPropagation(); speakHe(w.say || w.he); }}>🔊 Hear it</button>
       </div>
       <div className="form-actions center">
         <button className="btn btn-lg" disabled={i === 0} onClick={() => go(i - 1)}>◀</button>
@@ -114,7 +120,7 @@ function StudyView({ list, onBack, onQuiz }: { list: KwList; onBack: () => void;
         {list.words.map((x, k) => (
           <div key={k} className="review-row">
             <span className="grow"><span className="he" dir="rtl" lang="he" style={{ fontSize: 20, fontWeight: 700 }}>{x.he}</span></span>
-            <span>{x.en}</span>
+            <span>{x.en}{x.part && <span className="muted small"> · {x.part}</span>}</span>
           </div>
         ))}
       </div>
@@ -157,8 +163,9 @@ function QuizView({ list, onBack, onAgain, onStudy }: { list: KwList; onBack: ()
       await reload(['practice', 'ledger']);
     });
   };
+  const kind = q?.target.part ? ` (${q.target.part})` : '';
   const logFor = (picks: number[], correct: boolean, hints: number): QuestionLog => ({
-    text: q.dir === 'he-en' ? `${q.target.he} = ?` : `${q.target.en} = ?`,
+    text: q.dir === 'he-en' ? `${q.target.he} = ?${kind}` : `${q.target.en} = ?${kind}`,
     answer: label(q, q.target), tries: picks.map((k) => label(q, q.choices[k])), hints, correct,
   });
 
@@ -229,7 +236,7 @@ function QuizView({ list, onBack, onAgain, onStudy }: { list: KwList; onBack: ()
       <PreviewTools key={i} answer={label(q, right)} done={stage === 'right' || busy}
         onSkip={() => { if (advance.current) clearTimeout(advance.current); next(logFor(wrong, false, 2)); }} />
       <div className="card quiz-card">
-        <div className="problem-text">{q.dir === 'he-en' ? 'What does this word mean?' : 'Which Hebrew word means…'}</div>
+        <div className="problem-text">{q.dir === 'he-en' ? `What does this ${q.target.part || 'word'} mean?` : `Which Hebrew ${q.target.part || 'word'} means…`}</div>
         <div className="he-prompt">
           {q.dir === 'he-en' ? <He w={q.target} big /> : <span className="kw-en-big">{q.target.en}</span>}
         </div>
